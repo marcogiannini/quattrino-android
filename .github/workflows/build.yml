@@ -1,0 +1,49 @@
+name: build
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+      - name: Test e APK di prova
+        run: gradle testDebugUnitTest assembleDebug --stacktrace
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Il backup si apre anche nella web app
+        run: |
+          git clone --depth 1 https://github.com/marcogiannini/quattrino webapp
+          (cd webapp && npm ci --ignore-scripts)
+          npx --yes vite-node@3 scripts/check-backup.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quattrino-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Pacchetto firmato per Google Play (solo se ci sono i segreti)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        if: github.ref == 'refs/heads/main'
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "Nessuna chiave: salto."; exit 0; fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/upload.jks" gradle bundleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quattrino-play-aab
+          path: app/build/outputs/bundle/release/*.aab
+          if-no-files-found: ignore
