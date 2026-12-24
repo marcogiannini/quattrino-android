@@ -1,109 +1,195 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-
 package com.marcosbox.quattrino.ui
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.marcosbox.quattrino.data.Category
-import com.marcosbox.quattrino.data.PAYMENTS
-import com.marcosbox.quattrino.data.Tx
-import com.marcosbox.quattrino.data.centsToInput
-import com.marcosbox.quattrino.data.parseCents
+import com.marcosbox.quattrino.data.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
-private const val DAY_MS = 86_400_000L
-
+/** Griglia di categorie: tre per riga. */
 @Composable
-fun Editor(
-    tx: Tx?,
-    categories: List<Category>,
-    onClose: () -> Unit,
-    onSave: (Boolean, Long, String, LocalDate, String, String?) -> Unit,
-    onDelete: () -> Unit,
-) {
-    var income by rememberSaveable { mutableStateOf(tx?.income ?: false) }
-    var amount by rememberSaveable { mutableStateOf(tx?.let { centsToInput(it.cents) } ?: "") }
-    var category by rememberSaveable { mutableStateOf(tx?.categoryId) }
-    var day by rememberSaveable { mutableStateOf((tx?.date ?: LocalDate.now()).toString()) }
-    var note by rememberSaveable { mutableStateOf(tx?.note ?: "") }
-    var payment by rememberSaveable { mutableStateOf(tx?.payment) }
-    var picking by remember { mutableStateOf(false) }
-    var confirming by remember { mutableStateOf(false) }
-
-    val cents = parseCents(amount)
-    val choices = categories.filter { it.fits(income) || (it.id == tx?.categoryId && income == tx.income) }
-    val valid = cents != null && choices.any { it.id == category }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(if (tx == null) "Nuovo movimento" else "Modifica") },
-                navigationIcon = { TextButton(onClick = onClose) { Text("Annulla") } },
-                actions = {
-                    TextButton(enabled = valid, onClick = { onSave(income, cents!!, category!!, LocalDate.parse(day), note, payment) }) { Text("Salva") }
-                },
-            )
-        },
-    ) { padding ->
-        Column(
-            Modifier.padding(padding).imePadding().fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(!income, { if (income) { income = false; category = null } }, label = { Text("Uscita") })
-                FilterChip(income, { if (!income) { income = true; category = null } }, label = { Text("Entrata") })
+fun CategoryPicker(app: AppState, options: List<Category>, selected: String, onSelect: (String) -> Unit) {
+    Muted(app.t("sheet.category"))
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (row in options.chunked(3)) Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (c in row) {
+                val on = c.id == selected
+                val shape = RoundedCornerShape(12.dp)
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().heightIn(min = 72.dp).clip(shape).background(if (on) C.accent else Color.Transparent)
+                        .border(1.dp, if (on) C.accent else C.line, shape).clickable { onSelect(c.id) }.padding(6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                ) {
+                    CategoryIcon(c, 22.dp, if (on) Color.Black else C.text)
+                    Text(app.categoryName(c), color = if (on) Color.Black else C.text, fontSize = 12.sp, lineHeight = 14.sp, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
+                }
             }
-            OutlinedTextField(
-                amount, { amount = it.take(16) }, Modifier.fillMaxWidth(), label = { Text("Importo") },
-                textStyle = LocalTextStyle.current.copy(fontSize = 32.sp), singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                isError = amount.isNotBlank() && cents == null,
-            )
-            Text("Categoria", color = Muted)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                choices.forEach { c -> FilterChip(category == c.id, { category = c.id }, label = { Text("${c.icon} ${c.name}") }) }
-            }
-            OutlinedButton(onClick = { picking = true }) {
-                Text("Data: " + LocalDate.parse(day).format(DateTimeFormatter.ofPattern("dd/MM/yyyy")))
-            }
-            Text("Pagamento (facoltativo)", color = Muted)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PAYMENTS.forEach { (key, label) -> FilterChip(payment == key, { payment = if (payment == key) null else key }, label = { Text(label) }) }
-            }
-            OutlinedTextField(note, { note = it.take(500) }, Modifier.fillMaxWidth(), label = { Text("Nota") })
-            if (tx != null) TextButton(onClick = { confirming = true }) { Text("Elimina movimento") }
+            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
+}
 
-    if (picking) {
-        val state = rememberDatePickerState(initialSelectedDateMillis = LocalDate.parse(day).toEpochDay() * DAY_MS)
-        DatePickerDialog(
-            onDismissRequest = { picking = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    state.selectedDateMillis?.let { day = LocalDate.ofEpochDay(Math.floorDiv(it, DAY_MS)).toString() }
-                    picking = false
-                }) { Text("OK") }
-            },
-        ) { DatePicker(state) }
+/** Metodo di pagamento: toccando di nuovo la voce scelta si torna a "non indicato". */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun PaymentPicker(app: AppState, value: String?, onChange: (String?) -> Unit) {
+    Muted(app.t("sheet.payment"))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (p in PAYMENTS) Chip(app.paymentName(p), value == p, PAYMENT_ICON[p]) { onChange(if (value == p) null else p) }
     }
-    if (confirming) {
-        AlertDialog(
-            onDismissRequest = { confirming = false },
-            title = { Text("Eliminare il movimento?") },
-            text = { Text("Non si può annullare.") },
-            confirmButton = { TextButton(onClick = onDelete) { Text("Elimina") } },
-            dismissButton = { TextButton(onClick = { confirming = false }) { Text("Annulla") } },
-        )
+}
+
+@Composable
+fun AccountSelect(app: AppState, value: String?, onChange: (String?) -> Unit) {
+    val accounts = app.book?.accounts().orEmpty()
+    if (accounts.isEmpty()) return
+    Select(app.t("ac.account"), listOf<Pair<String?, String>>(null to app.t("ac.none")) + accounts.map { it.id to it.name }, value, onSelect = onChange)
+}
+
+/** Le categorie adatte, nell'ordine predefinito. */
+fun categoryOptions(book: Book, income: Boolean, current: String?): List<Category> {
+    val all = book.categories()
+    val list = all.filter { it.fits(income) }
+    val kept = all.firstOrNull { it.id == current && it.suits(income) }
+    return if (kept != null && list.none { it.id == kept.id }) listOf(kept) + list else list
+}
+
+@Composable
+fun TransactionSheet(app: AppState, tx: Tx?, onClose: () -> Unit) {
+    val book = app.book ?: return
+    val previous = remember { book.transactions() }
+    var income by remember { mutableStateOf(tx?.income ?: false) }
+    var amount by remember { mutableStateOf(tx?.let { centsToInput(it.cents) } ?: "") }
+    var date by remember { mutableStateOf(tx?.date ?: LocalDate.now()) }
+    var note by remember { mutableStateOf(tx?.note ?: "") }
+    // Per un movimento nuovo si propongono l'ultimo metodo e l'ultimo conto usati.
+    var payment by remember { mutableStateOf(if (tx != null) tx.payment else previous.firstOrNull()?.payment) }
+    var accountId by remember {
+        val last = if (tx != null) tx.accountId else previous.firstOrNull { it.accountId != null }?.accountId
+        mutableStateOf(last?.takeIf { id -> book.accounts().any { it.id == id } })
+    }
+    var receiptId by remember { mutableStateOf(tx?.receiptId) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    val options = remember(income, app.rev) {
+        // Le categorie più usate per prime.
+        val used = previous.filter { it.income == income }.groupingBy { it.categoryId }.eachCount()
+        categoryOptions(book, income, tx?.takeIf { it.income == income }?.categoryId).sortedByDescending { used[it.id] ?: 0 }
+    }
+    var categoryId by remember { mutableStateOf(tx?.categoryId ?: "") }
+    val effective = options.firstOrNull { it.id == categoryId }?.id ?: options.firstOrNull()?.id ?: ""
+
+    Sheet(app.t(if (tx != null) "sheet.edit" else "sheet.new"), onClose) {
+        if (tx?.recurringId != null) Muted(app.t("sheet.fromRecurring"))
+        Segmented(listOf(false to app.t("common.expenseSingle"), true to app.t("common.incomeSingle")), income) { income = it }
+        Field(app.t("sheet.amount", "currency" to app.currency), amount, { amount = it }, number = true, placeholder = "0,00", big = true, max = 16)
+        CategoryPicker(app, options, effective) { categoryId = it }
+        PaymentPicker(app, payment) { payment = it }
+        AccountSelect(app, accountId) { accountId = it }
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DateField(app, app.t("sheet.date"), date, Modifier.weight(1f)) { it?.let { d -> date = d } }
+            val today = LocalDate.now()
+            Chip(app.t("sheet.today"), date == today) { date = today }
+            Chip(app.t("sheet.yesterday"), date == today.minusDays(1)) { date = today.minusDays(1) }
+        }
+        Field(app.t("sheet.note"), note, { note = it }, max = 200)
+        ReceiptField(app, receiptId, { receiptId = it }) { busy = it }
+        ErrorText(error)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (tx != null) Btn(app.t("common.delete"), danger = true) {
+                app.edit { it.delete(tx.id) }
+                app.toast = Toast(app.t("app.deleted")) { app.edit { it.restore(tx.id) } }
+                onClose()
+            }
+            Spacer(Modifier.weight(1f))
+            Btn(app.t("common.cancel"), onClick = onClose)
+            Btn(app.t("common.save"), primary = true, enabled = !busy) {
+                val cents = parseCents(amount)
+                if (cents == null) {
+                    error = app.t("sheet.amountInvalid")
+                } else {
+                    val problem = app.edit { it.save(tx?.id, TxInput(income, cents, effective, date, note, payment, accountId, receiptId)) }
+                    if (problem == null) onClose() else error = problem
+                }
+            }
+        }
+    }
+}
+
+/** Riduce la foto a 1600 px di lato e la comprime in JPEG (senza i dati di posizione dell'originale). */
+private fun shrink(context: Context, uri: Uri): ByteArray {
+    val bitmap: Bitmap = if (android.os.Build.VERSION.SDK_INT >= 28) {
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
+            val side = maxOf(info.size.width, info.size.height)
+            if (side > 1600) decoder.setTargetSize(info.size.width * 1600 / side, info.size.height * 1600 / side)
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+    } else {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, bounds) }
+        val opts = BitmapFactory.Options().apply { inSampleSize = maxOf(1, maxOf(bounds.outWidth, bounds.outHeight) / 1600) }
+        context.contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, opts)!! }
+    }
+    return ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
+}
+
+@Composable
+private fun ReceiptField(app: AppState, id: String?, onChange: (String?) -> Unit, onBusy: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf("") }
+    var shown by remember { mutableStateOf(false) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            onBusy(true)
+            status = app.t("rx.busy")
+            val saved = withContext(Dispatchers.Default) { runCatching { app.storage.saveReceipt(shrink(context, uri)) }.getOrNull() }
+            if (saved != null) onChange(saved)
+            status = if (saved == null) app.t("rx.fail") else ""
+            onBusy(false)
+        }
+    }
+    Muted(app.t("rx.label"))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (id == null) Btn(app.t("rx.add"), small = true) { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+        else {
+            Btn(app.t(if (shown) "rx.hide" else "rx.show"), small = true) { shown = !shown }
+            Btn(app.t("rx.remove"), small = true) { onChange(null); shown = false }
+        }
+    }
+    if (status.isNotEmpty()) Muted(status)
+    if (shown && id != null) {
+        val image = remember(id) { app.storage.readReceipt(id)?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap() }
+        if (image != null) Image(image, app.t("rx.label"), Modifier.fillMaxWidth().heightIn(max = 420.dp), contentScale = ContentScale.Fit)
+        else Muted(app.tr("Foto non disponibile su questo telefono.", "Photo not available on this phone."))
     }
 }

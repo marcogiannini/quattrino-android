@@ -3,7 +3,7 @@ package com.marcosbox.quattrino.data
 const val SEED_HLC = "0000000000000-00000-seed"
 
 private fun c(id: String, name: String, kind: String, icon: String, color: String) =
-    Category("cat-$id", name, kind, icon, color, false)
+    Category("cat-$id", name, kind, icon, color, false, true)
 
 private fun out(id: String, name: String, icon: String, color: String) = c(id, name, "expense", icon, color)
 private fun inc(id: String, name: String, icon: String, color: String) = c(id, name, "income", icon, color)

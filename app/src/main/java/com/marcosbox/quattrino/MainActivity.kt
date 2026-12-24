@@ -1,19 +1,65 @@
 package com.marcosbox.quattrino
 
+import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
 import com.marcosbox.quattrino.data.Storage
 import com.marcosbox.quattrino.ui.App
+import com.marcosbox.quattrino.ui.AppState
+import com.marcosbox.quattrino.ui.QuattrinoTheme
+
+private const val ACTION_NEW = "com.marcosbox.quattrino.NEW"
+private const val AUTO_LOCK_MS = 5 * 60 * 1000L
 
 class MainActivity : ComponentActivity() {
+    private lateinit var app: AppState
+    private var hiddenAt = 0L
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
-        val storage = Storage(applicationContext)
-        setContent { App(storage) }
+        app = AppState(Storage(applicationContext))
+        if (savedInstanceState == null) handle(intent)
+        setContent {
+            val dark = when (app.theme) {
+                "light" -> false
+                "auto" -> isSystemInDarkTheme()
+                else -> true
+            }
+            LaunchedEffect(dark) {
+                val t = android.graphics.Color.TRANSPARENT
+                val bars = if (dark) SystemBarStyle.dark(t) else SystemBarStyle.light(t, t)
+                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+            }
+            QuattrinoTheme(dark) { App(app) }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handle(intent)
+    }
+
+    /** La scorciatoia sull'icona apre subito un nuovo movimento. */
+    private fun handle(intent: Intent?) {
+        if (intent?.action == ACTION_NEW) app.newRequested = true
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Con il blocco attivo, dopo 5 minuti in secondo piano la chiave viene dimenticata.
+        if (app.storage.lockEnabled && hiddenAt != 0L && SystemClock.elapsedRealtime() - hiddenAt >= AUTO_LOCK_MS) app.lock()
+        else app.recurring()
+        hiddenAt = 0L
+    }
+
+    override fun onStop() {
+        super.onStop()
+        hiddenAt = SystemClock.elapsedRealtime()
     }
 }

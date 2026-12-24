@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="new" android:enabled="true" android:shortcutShortLabel="@string/new_tx" android:icon="@mipmap/ic_launcher">
+        <intent android:action="com.marcosbox.quattrino.NEW" android:targetPackage="com.marcosbox.quattrino" android:targetClass="com.marcosbox.quattrino.MainActivity" />
+    </shortcut>
+</shortcuts>

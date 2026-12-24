@@ -2,15 +2,17 @@
 
 Versione nativa (Kotlin, Jetpack Compose) di [Quattrino](https://github.com/marcogiannini/quattrino), l'app per le spese personali. I dati restano sul telefono.
 
-## Versione 0.1.0
+## Versione 0.2.0
 
-- Entrate e uscite con categoria, data, pagamento e nota
-- Riepilogo del mese per categoria e ricerca nello storico
-- Categorie predefinite e personalizzate
-- Spese ricorrenti importate dalla web app
-- Backup su file, compatibile con la web app (senza passphrase)
+Stesse funzioni e stesso aspetto della web app:
 
-Ancora da fare: conti, budget, obiettivi, statistiche, gestione delle ricorrenze, scontrini, sincronizzazione.
+- Panoramica, movimenti, statistiche, budget e impostazioni
+- Inserimento rapido, spese ricorrenti, scadenze dei prossimi 30 giorni
+- Conti e giroconti, obiettivi di risparmio, foto dello scontrino
+- Blocco dei dati con passphrase, tema scuro, chiaro o automatico, italiano e inglese
+- Backup (anche cifrato) compatibile con la web app, esportazione CSV, importazione CSV ed Excel
+
+Non ci sono la sincronizzazione e l'accesso al sito: l'app non usa la rete. Le foto degli scontrini restano sul telefono e non entrano nel backup.
 
 ## Compilare
 

@@ -36,9 +36,22 @@ fun parseCents(input: String): Long? {
     return cents.takeIf { it in 1..MAX_CENTS }
 }
 
-fun formatCents(cents: Long, currency: String = "EUR"): String =
-    NumberFormat.getCurrencyInstance(Locale.ITALY).apply { this.currency = Currency.getInstance(currency) }
-        .format(cents / 100.0)
+fun formatCents(cents: Long, currency: String = "EUR", locale: String = "it-IT"): String =
+    NumberFormat.getCurrencyInstance(Locale.forLanguageTag(locale)).apply { this.currency = Currency.getInstance(currency) }
+        .format(java.math.BigDecimal.valueOf(cents, 2))
 
 /** Testo per il campo importo: 1250 -> "12,50". */
-fun centsToInput(cents: Long): String = "${cents / 100},${(cents % 100).toString().padStart(2, '0')}"
+fun centsToInput(cents: Long): String {
+    val a = kotlin.math.abs(cents)
+    return "${if (cents < 0) "-" else ""}${a / 100},${(a % 100).toString().padStart(2, '0')}"
+}
+
+/** Saldo di partenza: accetta anche zero, vuoto e importi negativi. */
+fun parseBalance(text: String): Long? {
+    val raw = text.trim()
+    val negative = raw.startsWith("-") || raw.startsWith("−")
+    val body = if (negative) raw.drop(1).trim() else raw
+    if (body.isEmpty() || Regex("0([.,]0{1,2})?").matches(body)) return 0
+    val cents = parseCents(body) ?: return null
+    return if (negative) -cents else cents
+}

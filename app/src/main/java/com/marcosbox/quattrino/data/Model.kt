@@ -11,6 +11,21 @@ data class Tx(
     val note: String,
     val payment: String?,
     val createdAt: String,
+    val accountId: String? = null,
+    val receiptId: String? = null,
+    val recurringId: String? = null,
+)
+
+/** Ciò che l'utente scrive in un movimento. */
+data class TxInput(
+    val income: Boolean,
+    val cents: Long,
+    val categoryId: String,
+    val date: LocalDate,
+    val note: String = "",
+    val payment: String? = null,
+    val accountId: String? = null,
+    val receiptId: String? = null,
 )
 
 data class Category(
@@ -20,12 +35,34 @@ data class Category(
     val icon: String,
     val color: String,
     val archived: Boolean,
+    val builtin: Boolean = false,
 ) {
-    fun fits(income: Boolean) = !archived && (kind == "both" || kind == if (income) "income" else "expense")
+    fun fits(income: Boolean) = !archived && suits(income)
+    fun suits(income: Boolean) = kind == "both" || kind == if (income) "income" else "expense"
 }
 
-/** Elenco fisso, con gli stessi codici della web app. */
-val PAYMENTS = linkedMapOf(
-    "cash" to "Contanti", "debit" to "Bancomat", "credit" to "Carta di credito",
-    "transfer" to "Bonifico", "direct-debit" to "Addebito", "wallet" to "Portafoglio digitale", "other" to "Altro",
+data class Account(val id: String, val name: String, val openingCents: Long, val since: LocalDate)
+
+data class Transfer(val id: String, val fromId: String, val toId: String, val cents: Long, val date: LocalDate, val note: String, val updatedAt: String)
+
+data class Goal(val id: String, val name: String, val targetCents: Long, val savedCents: Long, val due: LocalDate?)
+
+data class Rule(
+    val id: String,
+    val income: Boolean,
+    val cents: Long,
+    val categoryId: String,
+    val note: String,
+    val frequency: String,
+    val start: LocalDate,
+    val end: LocalDate?,
+    val payment: String? = null,
+    val accountId: String? = null,
 )
+
+/** categoryId nullo = tutte le uscite del mese. */
+data class Budget(val categoryId: String?, val cents: Long)
+
+/** Codici dei metodi di pagamento, gli stessi della web app. */
+val PAYMENTS = listOf("cash", "debit", "credit", "transfer", "direct-debit", "wallet", "other")
+val FREQUENCIES = listOf("weekly", "monthly", "yearly")
