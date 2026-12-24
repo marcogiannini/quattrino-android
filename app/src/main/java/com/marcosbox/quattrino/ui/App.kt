@@ -61,6 +61,13 @@ fun App(app: AppState) {
             app.recurring()
         }
     }
+    // Con l'app aperta si controlla ogni minuto se altri dispositivi hanno scritto qualcosa.
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000L)
+            app.sync.schedule(0)
+        }
+    }
     BackHandler(tab != "home") { tab = "home" }
 
     Column(Modifier.fillMaxSize().background(C.bg).statusBarsPadding()) {
@@ -71,6 +78,14 @@ fun App(app: AppState) {
                     Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 96.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
+                    if (app.sync.provider != "off") Row(
+                        Modifier.fillMaxWidth().clickable { tab = "settings"; focus = "sync" },
+                        horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Lucide("cloud", 14.dp, C.muted)
+                        Spacer(Modifier.width(6.dp))
+                        Text(syncLabel(app), color = C.muted, fontSize = 13.sp)
+                    }
                     if (app.saveError) ErrorText(app.t("app.saveError"))
                     if (app.storage.unreadable) ErrorText(app.tr("I dati salvati non si leggono. Ne ho conservata una copia: importa un backup.", "The saved data can’t be read. A copy was kept: restore a backup."))
                     when (tab) {

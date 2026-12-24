@@ -26,10 +26,11 @@ import java.time.LocalDate
 fun Settings(app: AppState, focus: String?, onFocused: () -> Unit) {
     val accounts = remember { BringIntoViewRequester() }
     val backup = remember { BringIntoViewRequester() }
+    val sync = remember { BringIntoViewRequester() }
     LaunchedEffect(focus) {
         if (focus != null) {
             delay(100)
-            (if (focus == "backup") backup else accounts).bringIntoView()
+            (if (focus == "backup") backup else if (focus == "sync") sync else accounts).bringIntoView()
             onFocused()
         }
     }
@@ -48,6 +49,8 @@ fun Settings(app: AppState, focus: String?, onFocused: () -> Unit) {
     Box(Modifier.bringIntoViewRequester(accounts)) { AccountsPanel(app) }
     RecurringPanel(app)
     CategoriesPanel(app)
+    Box(Modifier.bringIntoViewRequester(sync)) { SyncPanel(app) }
+    HistoryPanel(app)
     Box(Modifier.bringIntoViewRequester(backup)) { BackupPanel(app) }
     ImportPanel(app)
     Muted(app.t("se.footer", "version" to BuildConfig.VERSION_NAME, "id" to app.storage.device))
@@ -71,6 +74,7 @@ private fun LockPanel(app: AppState) {
             busy = false
             message = if (ok) done else app.t("sec.fail")
             if (ok) {
+                app.sync.lockChanged()
                 on = passphrase != null
                 p1 = ""
                 p2 = ""

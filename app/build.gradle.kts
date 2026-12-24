@@ -14,8 +14,8 @@ android {
         applicationId = "com.marcosbox.quattrino"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
 
     // La chiave di caricamento non sta nel repository: arriva dai segreti di GitHub.
@@ -50,6 +50,8 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")
+    // Solo per chiedere il permesso di usare la cartella dell'app su Google Drive.
+    implementation("com.google.android.gms:play-services-auth:21.3.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250517")
 }

@@ -159,7 +159,13 @@ private fun shrink(context: Context, uri: Uri): ByteArray {
         val opts = BitmapFactory.Options().apply { inSampleSize = maxOf(1, maxOf(bounds.outWidth, bounds.outHeight) / 1600) }
         context.contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, opts)!! }
     }
-    return ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
+    // Il server accetta foto fino a 700 KB: se serve si riduce ancora.
+    var picture = bitmap
+    while (true) {
+        val out = ByteArrayOutputStream().also { picture.compress(Bitmap.CompressFormat.JPEG, 75, it) }.toByteArray()
+        if (out.size <= 680 * 1024 || maxOf(picture.width, picture.height) < 600) return out
+        picture = Bitmap.createScaledBitmap(picture, picture.width * 3 / 4, picture.height * 3 / 4, true)
+    }
 }
 
 @Composable
@@ -173,7 +179,10 @@ private fun ReceiptField(app: AppState, id: String?, onChange: (String?) -> Unit
             onBusy(true)
             status = app.t("rx.busy")
             val saved = withContext(Dispatchers.Default) { runCatching { app.storage.saveReceipt(shrink(context, uri)) }.getOrNull() }
-            if (saved != null) onChange(saved)
+            if (saved != null) {
+                onChange(saved)
+                app.sync.receiptAdded(saved)
+            }
             status = if (saved == null) app.t("rx.fail") else ""
             onBusy(false)
         }
@@ -188,7 +197,14 @@ private fun ReceiptField(app: AppState, id: String?, onChange: (String?) -> Unit
     }
     if (status.isNotEmpty()) Muted(status)
     if (shown && id != null) {
-        val image = remember(id) { app.storage.readReceipt(id)?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap() }
+        var downloaded by remember(id) { mutableStateOf(false) }
+        LaunchedEffect(id) {
+            if (app.storage.readReceipt(id) == null) app.sync.downloadReceipt(id)?.let {
+                app.storage.putReceipt(id, it)
+                downloaded = true
+            }
+        }
+        val image = remember(id, downloaded) { app.storage.readReceipt(id)?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap() }
         if (image != null) Image(image, app.t("rx.label"), Modifier.fillMaxWidth().heightIn(max = 420.dp), contentScale = ContentScale.Fit)
         else Muted(app.tr("Foto non disponibile su questo telefono.", "Photo not available on this phone."))
     }

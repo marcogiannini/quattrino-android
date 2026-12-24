@@ -2,7 +2,7 @@
 
 Versione nativa (Kotlin, Jetpack Compose) di [Quattrino](https://github.com/marcogiannini/quattrino), l'app per le spese personali. I dati restano sul telefono.
 
-## Versione 0.2.0
+## Versione 0.3.0
 
 Stesse funzioni e stesso aspetto della web app:
 
@@ -11,8 +11,14 @@ Stesse funzioni e stesso aspetto della web app:
 - Conti e giroconti, obiettivi di risparmio, foto dello scontrino
 - Blocco dei dati con passphrase, tema scuro, chiaro o automatico, italiano e inglese
 - Backup (anche cifrato) compatibile con la web app, esportazione CSV, importazione CSV ed Excel
+- Sincronizzazione facoltativa: con il proprio server (la web app installata, con email e password oppure chiave di accesso e passphrase) o con Google Drive, cifrata
+- Con il server: foto degli scontrini e copie giornaliere con ripristino
 
-Non ci sono la sincronizzazione e l'accesso al sito: l'app non usa la rete. Le foto degli scontrini restano sul telefono e non entrano nel backup.
+Senza sincronizzazione i dati restano sul telefono.
+
+## Google Drive
+
+Serve un progetto Google Cloud con la Drive API attiva, la schermata di consenso (ambito `drive.appdata`) e un client OAuth di tipo Android per `com.marcosbox.quattrino` con l'impronta SHA-1 del certificato con cui è firmata l'app. Per leggere gli stessi dati dalla web app, il suo client OAuth web deve stare nello stesso progetto.
 
 ## Compilare
 

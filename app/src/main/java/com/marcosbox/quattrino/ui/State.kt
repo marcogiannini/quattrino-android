@@ -9,6 +9,8 @@ import com.marcosbox.quattrino.data.BookException
 import com.marcosbox.quattrino.data.Category
 import com.marcosbox.quattrino.data.Storage
 import com.marcosbox.quattrino.data.formatCents
+import com.marcosbox.quattrino.sync.SyncController
+import com.marcosbox.quattrino.sync.SyncHost
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -18,8 +20,9 @@ import java.util.Locale
 class Toast(val message: String, val undo: (() -> Unit)?)
 
 /** Stato dell'app: il registro, la sua revisione (per ridisegnare) e le preferenze di questo dispositivo. */
-class AppState(val storage: Storage) {
-    var book by mutableStateOf<Book?>(null)
+class AppState(val storage: Storage, context: android.content.Context) : SyncHost {
+    val sync by lazy { SyncController(context, this) }
+    override var book by mutableStateOf<Book?>(null)
         private set
     var rev by mutableIntStateOf(0)
         private set
@@ -41,9 +44,25 @@ class AppState(val storage: Storage) {
     }
 
     fun unlock(passphrase: String): Book = storage.unlock(passphrase)
-    fun unlocked(b: Book) = open(b)
+    fun unlocked(b: Book) {
+        open(b)
+        sync.unlocked()
+    }
+
+    override val deviceId get() = storage.device
+    override val lockEnabled get() = storage.lockEnabled
+    override fun receipt(id: String) = storage.readReceipt(id)
+    override fun receiptIds() = storage.receiptIds()
+
+    /** Sono arrivate modifiche da un altro dispositivo. */
+    override fun applied() {
+        book?.generateRecurring(LocalDate.now())
+        persist()
+        rev++
+    }
 
     fun lock() {
+        sync.locked()
         storage.lock()
         book = null
         toast = null
@@ -52,7 +71,10 @@ class AppState(val storage: Storage) {
 
     fun recurring() {
         val b = book ?: return
-        if (b.generateRecurring(LocalDate.now()) > 0) persist()
+        if (b.generateRecurring(LocalDate.now()) > 0) {
+            persist()
+            sync.changed()
+        }
         rev++
     }
 
@@ -74,6 +96,7 @@ class AppState(val storage: Storage) {
             b.generateRecurring(LocalDate.now())
             persist()
             rev++
+            sync.changed()
             null
         } catch (e: BookException) {
             errorText(e)
@@ -85,6 +108,7 @@ class AppState(val storage: Storage) {
         book = b
         persist()
         rev++
+        sync.changed()
     }
 
     fun chooseTheme(value: String) {

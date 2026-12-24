@@ -23,7 +23,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        app = AppState(Storage(applicationContext))
+        app = AppState(Storage(applicationContext), applicationContext)
+        app.sync.schedule(0)
         if (savedInstanceState == null) handle(intent)
         setContent {
             val dark = when (app.theme) {
@@ -38,6 +39,11 @@ class MainActivity : ComponentActivity() {
             }
             QuattrinoTheme(dark) { App(app) }
         }
+    }
+
+    override fun onDestroy() {
+        app.sync.close()
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -56,10 +62,13 @@ class MainActivity : ComponentActivity() {
         if (app.storage.lockEnabled && hiddenAt != 0L && SystemClock.elapsedRealtime() - hiddenAt >= AUTO_LOCK_MS) app.lock()
         else app.recurring()
         hiddenAt = 0L
+        app.sync.schedule(0)
     }
 
     override fun onStop() {
         super.onStop()
+        // Ciò che è in attesa parte subito.
+        if (app.sync.dirty) app.sync.schedule(0)
         hiddenAt = SystemClock.elapsedRealtime()
     }
 }

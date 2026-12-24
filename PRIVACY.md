@@ -2,8 +2,11 @@
 
 Ultimo aggiornamento: 24 dicembre 2026. Sviluppatore: Marco Giannini.
 
-- L'app **non raccoglie, non invia e non condivide dati**. Non ha il permesso di usare la rete, non contiene pubblicità né strumenti di analisi.
+- L'app **non raccoglie, non invia e non condivide dati**. Lo sviluppatore non riceve nulla; l'app non contiene pubblicità né strumenti di analisi.
 - Spese, entrate, categorie, note e foto degli scontrini restano nella memoria privata dell'app, sul tuo dispositivo.
+- La rete si usa **solo se attivi la sincronizzazione** (dalla versione 0.3.0), verso la destinazione che scegli tu:
+  - il **tuo server**: con l'accesso con email e password i dati e le foto viaggiano su HTTPS e sono conservati sul server senza cifratura aggiuntiva; con la chiave di accesso i dati sono cifrati con la tua passphrase prima di partire. La password non viene salvata;
+  - il **tuo Google Drive**, nella cartella nascosta dell'app, cifrati con la tua passphrase. L'app non vede gli altri tuoi file.
 - Se sul telefono è attivo il backup di Android, il sistema può includere i dati dell'app nel backup del tuo account Google, secondo le regole di Google. Puoi disattivarlo nelle impostazioni del telefono.
 - I backup su file si creano solo su tua richiesta, nella posizione che scegli tu. Sono cifrati **solo se imposti una passphrase** per il backup (dalla versione 0.2.0): quelli in chiaro conservali con cura.
 - I collegamenti alla privacy e al codice sorgente si aprono nel browser, su GitHub.

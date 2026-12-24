@@ -153,3 +153,5 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ```
+
+- Google Play services (play-services-auth): usata solo per chiedere il permesso di Google Drive; soggetta ai termini dell’SDK Android di Google.

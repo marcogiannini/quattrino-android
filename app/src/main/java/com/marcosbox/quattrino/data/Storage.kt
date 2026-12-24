@@ -11,8 +11,11 @@ class Storage(context: Context) {
     private val atomic = AtomicFile(file)
     private val receipts = File(context.filesDir, "receipts")
     val prefs = context.getSharedPreferences("app", Context.MODE_PRIVATE)
-    val device: String = prefs.getString("device", null)
-        ?: UUID.randomUUID().toString().take(8).also { prefs.edit().putString("device", it).apply() }
+    // Fuori dal backup di Android: due telefoni non devono avere lo stesso identificativo.
+    val device: String = File(context.noBackupFilesDir, "device").let { f ->
+        f.takeIf { it.isFile }?.readText()?.takeIf { it.matches(Regex("[0-9a-f]{8}")) }
+            ?: UUID.randomUUID().toString().take(8).also { f.writeText(it) }
+    }
 
     private var vault: Vault? = null
     val lockEnabled: Boolean get() = vault != null
@@ -87,6 +90,13 @@ class Storage(context: Context) {
         receipts.mkdirs()
         File(receipts, id).writeBytes(vault?.encrypt(jpeg) ?: jpeg)
         return id
+    }
+
+    fun receiptIds(): List<String> = receipts.list()?.toList().orEmpty()
+
+    fun putReceipt(id: String, jpeg: ByteArray) {
+        receipts.mkdirs()
+        File(receipts, id).writeBytes(vault?.encrypt(jpeg) ?: jpeg)
     }
 
     fun readReceipt(id: String): ByteArray? {

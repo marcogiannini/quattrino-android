@@ -1,5 +1,8 @@
 package com.marcosbox.quattrino
 
+import org.junit.Assert.assertFalse
+import com.marcosbox.quattrino.data.parseRemoteDocument
+import org.json.JSONObject
 import com.marcosbox.quattrino.data.*
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -145,5 +148,27 @@ class BookTest {
         File("build").mkdirs()
         File("build/sample-backup.json").writeText(b.exportBackup())
         File("build/sample-backup.quattrino").writeBytes(Vault("passphrase di prova", 1000).encrypt(b.exportBackup().toByteArray()))
+    }
+
+    @Test
+    fun mergeKeepsNewestAndReportsConflicts() {
+        var clock = 1_800_000_000_000L
+        val a = Book.empty("aaaaaaaa") { clock }
+        a.setBudget(null, 10_000)
+        val b = Book(JSONObject(a.serialize()), "bbbbbbbb") { clock }
+        val lastSync = a.currentStamp()
+        clock += 1000
+        a.setBudget(null, 20_000)
+        clock += 1000
+        b.setBudget(null, 30_000)
+        val (changed, conflicts) = a.merge(parseRemoteDocument(b.syncDocument()), lastSync)
+        assertTrue(changed)
+        assertEquals(1, conflicts.size)
+        assertTrue(conflicts[0].remoteWon)
+        fun total() = JSONObject(a.serialize()).getJSONObject("budgets").getJSONObject("budget-total").getLong("amountCents")
+        assertEquals(30_000L, total())
+        a.restoreRecord(conflicts[0].table, conflicts[0].loser)
+        assertEquals(20_000L, total())
+        assertFalse(a.merge(parseRemoteDocument(a.syncDocument()), lastSync).first)
     }
 }

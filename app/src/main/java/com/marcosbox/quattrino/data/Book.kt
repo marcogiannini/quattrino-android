@@ -7,6 +7,16 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.UUID
 
+/** `loser` è la versione scartata. */
+data class Conflict(val table: String, val id: String, val loser: JSONObject, val remoteWon: Boolean, val key: String)
+
+/** Valida i dati arrivati dal server o da Drive. */
+fun parseRemoteDocument(text: String): JSONObject = try {
+    validate(JSONObject(text).getJSONObject("snapshot"))
+} catch (e: JSONException) {
+    throw BookException("backup-corrupt")
+}
+
 /** Errore da mostrare all'utente: `code` diventa un messaggio nella sua lingua. */
 class BookException(val code: String) : Exception(code)
 
@@ -349,6 +359,58 @@ class Book(private var snapshot: JSONObject, private val device: String, private
         lastStamp = null
         return changed
     }
+
+    // ----------------------------------------------------------- sincronizzazione
+
+    /** Tutti i dati, anche le cancellazioni: è il contenuto del file di questo dispositivo. */
+    fun syncDocument(): String = JSONObject().put("v", 1).put("snapshot", snapshot).toString()
+
+    /** L'istante attuale del registro: le modifiche successive sono "dopo l'ultima sincronizzazione". */
+    fun currentStamp(): String = stamp()
+
+    /**
+     * Unisce i dati di un altro dispositivo (già validati): per ogni voce vince la modifica più recente.
+     * Se entrambe le parti l'hanno cambiata dopo `lastSync`, la versione scartata è un conflitto.
+     */
+    fun merge(incoming: JSONObject, lastSync: String): Pair<Boolean, List<Conflict>> {
+        var changed = false
+        val conflicts = mutableListOf<Conflict>()
+        for (name in TABLES) {
+            val from = incoming.getJSONObject(name)
+            val to = table(name)
+            for (id in from.keys()) {
+                val theirs = from.getJSONObject(id)
+                val mine = to.optJSONObject(id)
+                if (mine == null) {
+                    to.put(id, theirs)
+                    changed = true
+                    continue
+                }
+                val a = mine.getString("updatedAt")
+                val b = theirs.getString("updatedAt")
+                if (a == b) continue
+                val remoteWins = b > a
+                if (a > lastSync && b > lastSync && content(mine) != content(theirs)) {
+                    conflicts += Conflict(name, id, JSONObject((if (remoteWins) mine else theirs).toString()), remoteWins, "$a/$b")
+                }
+                if (remoteWins) {
+                    to.put(id, theirs)
+                    changed = true
+                }
+            }
+        }
+        if (incoming.getJSONObject("settings").getString("updatedAt") > settings.getString("updatedAt")) {
+            snapshot.put("settings", incoming.getJSONObject("settings"))
+            changed = true
+        }
+        lastStamp = null
+        return changed to conflicts
+    }
+
+    private fun content(r: JSONObject) = r.keys().asSequence().filter { it != "updatedAt" }.sorted().joinToString("|") { "$it=${r.get(it)}" }
+
+    /** Rimette la versione scartata di un conflitto. */
+    fun restoreRecord(table: String, record: JSONObject) = put(table, JSONObject(record.toString()))
 
     /** "Sostituisci tutto": i dati diventano quelli del backup, ri-datati adesso come fa la web app. */
     fun replaceAll(text: String) {
