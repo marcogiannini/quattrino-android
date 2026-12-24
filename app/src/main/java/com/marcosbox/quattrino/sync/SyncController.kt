@@ -60,6 +60,8 @@ class SyncController(private val context: Context, private val host: SyncHost) {
         private set
 
     val url: String get() = prefs.getString("url", "")!!
+    /** L'account Google scelto dall'utente per Drive. */
+    val account: String get() = prefs.getString("account", "")!!
     /** Sito con email e password: i dati vanno direttamente sul server. */
     val direct: Boolean get() = provider == "server" && prefs.getBoolean("login", false)
     val dirty: Boolean get() = prefs.getBoolean("dirty", false)
@@ -143,7 +145,8 @@ class SyncController(private val context: Context, private val host: SyncHost) {
         start("server", Site.clean(rawUrl), login = false)
     }
 
-    fun connectDrive(phrase: String) {
+    fun connectDrive(phrase: String, googleAccount: String) {
+        prefs.edit().putString("account", googleAccount).apply()
         setPassphrase(phrase)
         start("drive", url, login = false)
     }
@@ -179,11 +182,11 @@ class SyncController(private val context: Context, private val host: SyncHost) {
         status = "off"
         message = ""
         conflicts = emptyList()
-        prefs.edit().putString("provider", "off").putBoolean("login", false).remove("versions").remove("conflicts").remove("lastSync").apply()
+        prefs.edit().putString("provider", "off").putBoolean("login", false).remove("versions").remove("conflicts").remove("lastSync").remove("account").apply()
     }
 
     private fun remote(): Remote = remote ?: run {
-        val made = if (provider == "drive") DriveRemote { GoogleDrive.token(context) }
+        val made = if (provider == "drive") DriveRemote { GoogleDrive.token(context, account) }
         else if (direct) {
             val cookie = secrets.get("session")
             ServerRemote(url) { mapOf("Cookie" to "${Site.SESSION}=$cookie") }

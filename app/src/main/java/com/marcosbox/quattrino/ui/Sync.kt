@@ -5,6 +5,7 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -80,9 +81,19 @@ private fun Connect(app: AppState) {
         LoginResult.ERROR -> error = app.t("common.unexpected")
     }
 
+    var account by rememberSaveable { mutableStateOf("") }
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        if (GoogleDrive.tokenFromConsent(context, result.data) != null) app.sync.connectDrive(phrase)
+        if (GoogleDrive.tokenFromConsent(context, result.data) != null) app.sync.connectDrive(phrase, account)
         else error = app.tr("Accesso a Google non concesso.", "Google access not granted.")
+    }
+    val chooser = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        account = GoogleDrive.chosenAccount(result.data)
+        if (account.isNotEmpty()) attempt {
+            val access = withContext(Dispatchers.IO) { GoogleDrive.authorize(context, account) }
+            val window = access.consent
+            if (window != null) consent.launch(IntentSenderRequest.Builder(window.intentSender).build())
+            else app.sync.connectDrive(phrase, account)
+        }
     }
 
     if (app.sync.provider == "off") Muted(app.tr("Facoltativa. Senza, i dati restano solo su questo telefono.", "Optional. Without it, the data stays only on this phone."))
@@ -92,8 +103,8 @@ private fun Connect(app: AppState) {
     }
     if (app.sync.provider == "off") Segmented(listOf("server" to app.t("sy.p.server"), "drive" to app.t("sy.p.google")), kind) { kind = it; error = "" }
     if (kind == "server") {
-        Muted(app.tr("Il sito dove hai installato la web app di Quattrino.", "The site where you installed the Quattrino web app."))
-        Field(app.tr("Indirizzo del sito", "Site address"), url, { url = it; login = null; needCode = false }, placeholder = "https://…")
+        Muted(app.tr("L’indirizzo dove hai installato la tua web app di Quattrino.", "The address where you installed your own Quattrino web app."))
+        Field(app.tr("Indirizzo del tuo server", "Your server address"), url, { url = it; login = null; needCode = false }, placeholder = "https://…")
         when (login) {
             null -> Btn(app.tr("Continua", "Continue"), primary = true, enabled = !busy && url.isNotBlank()) { attempt { login = app.sync.hasLogin(url) } }
             true -> if (needCode) {
@@ -125,17 +136,9 @@ private fun Connect(app: AppState) {
             "Data is encrypted with your passphrase and stored in the app’s hidden folder on your Google Drive. If you lose the passphrase it can’t be recovered.",
         ))
         Field(app.t("sy.passphrase"), phrase, { phrase = it }, password = true)
-        Btn(app.t("sy.connect"), primary = true, enabled = !busy) {
-            if (phrase.length < 8) {
-                error = app.t("sy.passShort")
-            } else {
-                attempt {
-                    val access = withContext(Dispatchers.IO) { GoogleDrive.authorize(context) }
-                    val window = access.consent
-                    if (window != null) consent.launch(IntentSenderRequest.Builder(window.intentSender).build())
-                    else app.sync.connectDrive(phrase)
-                }
-            }
+        Btn(app.tr("Scegli l’account Google", "Choose Google account"), primary = true, enabled = !busy) {
+            if (phrase.length < 8) error = app.t("sy.passShort")
+            else chooser.launch(GoogleDrive.chooseAccount())
         }
     }
     ErrorText(error)
@@ -156,7 +159,7 @@ private fun Connected(app: AppState) {
         if (GoogleDrive.tokenFromConsent(context, result.data) != null) sync.schedule(0)
     }
 
-    Small(if (sync.provider == "drive") app.t("sy.p.google") else sync.url)
+    Small(if (sync.provider == "drive") app.t("sy.p.google") + " · " + sync.account else sync.url)
     val state = when (sync.status) {
         "idle" -> app.t("sy.synced")
         "syncing" -> app.t("sy.running")
@@ -183,7 +186,7 @@ private fun Connected(app: AppState) {
     }
     if (sync.status == "auth" && sync.provider == "drive") Btn(app.t("sy.connect"), primary = true) {
         scope.launch {
-            runCatching { withContext(Dispatchers.IO) { GoogleDrive.authorize(context) } }.onSuccess { access ->
+            runCatching { withContext(Dispatchers.IO) { GoogleDrive.authorize(context, sync.account) } }.onSuccess { access ->
                 val window = access.consent
                 if (window != null) consent.launch(IntentSenderRequest.Builder(window.intentSender).build()) else sync.schedule(0)
             }.onFailure { error = it.message ?: "" }

@@ -1,5 +1,7 @@
 package com.marcosbox.quattrino.sync
 
+import android.accounts.Account
+import android.accounts.AccountManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -11,22 +13,29 @@ import java.util.concurrent.TimeUnit
 
 /** Permesso limitato alla cartella nascosta dell'app: gli altri file di Drive non si vedono. */
 object GoogleDrive {
-    private val request = AuthorizationRequest.builder()
-        .setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/drive.appdata"))).build()
+    /** La finestra di Android per scegliere con quale account Google sincronizzare. */
+    fun chooseAccount(): Intent = AccountManager.newChooseAccountIntent(null, null, arrayOf("com.google"), null, null, null, null)
+
+    fun chosenAccount(data: Intent?): String = data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME).orEmpty()
+
+    private fun request(account: String) = AuthorizationRequest.builder()
+        .setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/drive.appdata")))
+        .setAccount(Account(account, "com.google")).build()
 
     class Access(val token: String?, val consent: PendingIntent?)
 
     /** Da chiamare fuori dal thread principale. Senza consenso restituisce la finestra da mostrare. */
-    fun authorize(context: Context): Access {
+    fun authorize(context: Context, account: String): Access {
+        if (account.isEmpty()) throw SyncError("auth", "Scegli di nuovo l’account Google.")
         val result = try {
-            Tasks.await(Identity.getAuthorizationClient(context).authorize(request), 30, TimeUnit.SECONDS)
+            Tasks.await(Identity.getAuthorizationClient(context).authorize(request(account)), 30, TimeUnit.SECONDS)
         } catch (e: Exception) {
             throw SyncError("auth", (e.cause ?: e).message ?: "Google")
         }
         return if (result.hasResolution()) Access(null, result.pendingIntent) else Access(result.accessToken, null)
     }
 
-    fun token(context: Context): String = authorize(context).token ?: throw SyncError("auth", "Serve di nuovo il consenso di Google.")
+    fun token(context: Context, account: String): String = authorize(context, account).token ?: throw SyncError("auth", "Serve di nuovo il consenso di Google.")
 
     fun tokenFromConsent(context: Context, data: Intent?): String? =
         runCatching { Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(data).accessToken }.getOrNull()
