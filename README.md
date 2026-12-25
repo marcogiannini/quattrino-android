@@ -2,6 +2,17 @@
 
 Versione nativa (Kotlin, Jetpack Compose) di [Quattrino](https://github.com/marcogiannini/quattrino), l'app per le spese personali. I dati restano sul telefono.
 
+## Dove scaricarla
+
+Sul Google Play Store, per ora in **prova chiusa**, riservata a chi è nell’elenco dei tester.
+
+1. Scrivi a [info@marcosbox.com](mailto:info@marcosbox.com) indicando l’indirizzo Google che usi sul telefono.
+2. Dopo essere stato aggiunto, [aderisci al test](https://play.google.com/apps/testing/com.marcosbox.quattrino) e installa l’app dal Play Store.
+
+La sincronizzazione con Google Drive è presente ma non ancora aperta a tutti; quella con il proprio server funziona con la [web app di Quattrino](https://github.com/marcogiannini/quattrino).
+
+*Quattrino for Android is currently in closed testing on Google Play: write to info@marcosbox.com to join.*
+
 ## Versione 0.5.0
 
 Stesse funzioni e stesso aspetto della web app:
