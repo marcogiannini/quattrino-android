@@ -18,7 +18,13 @@ jobs:
         with:
           gradle-version: "8.13"
       - name: Test e APK di prova
-        run: gradle testDebugUnitTest assembleDebug --stacktrace
+        run: |
+          set -o pipefail
+          gradle testDebugUnitTest assembleDebug --stacktrace 2>&1 | tee build.log || {
+            # Rende leggibili gli errori anche senza aprire il registro completo.
+            grep -E -A3 '^e: |FAILED$|AssertionError|ComparisonFailure' build.log | head -30 | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          }
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
