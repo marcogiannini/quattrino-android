@@ -2,5 +2,5 @@
     <style name="Theme.Quattrino" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@android:color/black</item>
     </style>
-    <color name="ic_background">#000000</color>
+    <color name="ic_background">#FF6A00</color>
 </resources>
