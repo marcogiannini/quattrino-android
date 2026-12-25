@@ -171,4 +171,17 @@ class BookTest {
         assertEquals(20_000L, total())
         assertFalse(a.merge(parseRemoteDocument(a.syncDocument()), lastSync).first)
     }
+
+    @Test
+    fun duplicatesProposeHalfOfIdenticalEntries() {
+        val b = book()
+        repeat(4) { b.save(null, TxInput(false, 900, "cat-alimentari", day, "Taralli", null)) }
+        b.save(null, TxInput(false, 901, "cat-alimentari", day, "Taralli", null))
+        val groups = duplicateTransactions(b.transactions(), b.categories())
+        assertEquals(1, groups.size)
+        assertEquals(4, groups[0].items.size)
+        assertEquals(2, groups[0].extra.size)
+        groups[0].extra.forEach { b.delete(it) }
+        assertEquals(3, b.transactions().size)
+    }
 }
