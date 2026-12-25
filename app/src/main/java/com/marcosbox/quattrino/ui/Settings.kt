@@ -2,6 +2,7 @@
 
 package com.marcosbox.quattrino.ui
 
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -14,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalUriHandler
 import com.marcosbox.quattrino.BuildConfig
 import com.marcosbox.quattrino.data.*
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +56,7 @@ fun Settings(app: AppState, focus: String?, onFocused: () -> Unit) {
     Box(Modifier.bringIntoViewRequester(backup)) { BackupPanel(app) }
     DuplicatesPanel(app)
     ImportPanel(app)
+    AboutCard(app)
     Btn(app.t("tut.again")) { app.tutorial = true }
     Muted(app.t("se.footer", "version" to BuildConfig.VERSION_NAME, "id" to app.storage.device))
 }
@@ -333,5 +336,24 @@ private fun CategoriesPanel(app: AppState) {
             if (error.isEmpty()) name = ""
         }
         ErrorText(error)
+    }
+}
+
+/** Chi ha creato l'app e dove trovarlo. */
+@Composable
+private fun AboutCard(app: AppState) {
+    val links = LocalUriHandler.current
+    Card {
+        H2(app.t("about.title"))
+        Muted(app.t("about.text"))
+        for ((label, url) in listOf(
+            "${app.t("about.mail")} info@marcosbox.com" to "mailto:info@marcosbox.com",
+            "${app.t("about.blog")}: marcosbox.com" to "https://marcosbox.com",
+        )) {
+            Text(
+                label, color = C.text, fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline,
+                modifier = Modifier.clickable { runCatching { links.openUri(url) } }.padding(vertical = 8.dp),
+            )
+        }
     }
 }

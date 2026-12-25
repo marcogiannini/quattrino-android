@@ -3,6 +3,10 @@ package com.marcosbox.quattrino.ui
 // Generato dai testi della web app (src/i18n/index.ts): stesse parole nelle due lingue.
 
 private fun it0(m: HashMap<String, String>) {
+    m["about.title"] = "Informazioni"
+    m["about.text"] = "Quattrino è stata creata da Marco Giannini. È software libero (licenza GPL)."
+    m["about.mail"] = "Scrivi a"
+    m["about.blog"] = "Il blog"
     m["ac.title"] = "Conti"
     m["ac.manage"] = "Gestisci conti"
     m["ac.help"] = "Il saldo parte dall’importo che indichi e conta i movimenti assegnati al conto da quella data."
@@ -440,6 +444,10 @@ private fun it3(m: HashMap<String, String>) {
 internal val IT: Map<String, String> = HashMap<String, String>().also { m -> it0(m); it1(m); it2(m); it3(m) }
 
 private fun en0(m: HashMap<String, String>) {
+    m["about.title"] = "About"
+    m["about.text"] = "Quattrino was created by Marco Giannini. It is free software (GPL licence)."
+    m["about.mail"] = "Write to"
+    m["about.blog"] = "The blog"
     m["ac.title"] = "Accounts"
     m["ac.manage"] = "Manage accounts"
     m["ac.help"] = "The balance starts from the amount you enter and counts the transactions assigned to the account from that date."

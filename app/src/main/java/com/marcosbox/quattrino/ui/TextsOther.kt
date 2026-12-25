@@ -3,6 +3,10 @@ package com.marcosbox.quattrino.ui
 // Francese, spagnolo e tedesco: stesse parole della web app (src/i18n/fr.ts, es.ts, de.ts).
 
 private fun fr0(m: HashMap<String, String>) {
+    m["about.title"] = "À propos"
+    m["about.text"] = "Quattrino a été créée par Marco Giannini. C’est un logiciel libre (licence GPL)."
+    m["about.mail"] = "Écrire à"
+    m["about.blog"] = "Le blog"
     m["ac.title"] = "Comptes"
     m["ac.manage"] = "Gérer les comptes"
     m["ac.help"] = "Le solde part du montant indiqué et compte les opérations attribuées au compte à partir de cette date."
@@ -441,6 +445,10 @@ private fun fr3(m: HashMap<String, String>) {
 internal val FR: Map<String, String> = HashMap<String, String>().also { m -> fr0(m); fr1(m); fr2(m); fr3(m) }
 
 private fun es0(m: HashMap<String, String>) {
+    m["about.title"] = "Acerca de"
+    m["about.text"] = "Quattrino es una creación de Marco Giannini. Es software libre (licencia GPL)."
+    m["about.mail"] = "Escribir a"
+    m["about.blog"] = "El blog"
     m["ac.title"] = "Cuentas"
     m["ac.manage"] = "Gestionar cuentas"
     m["ac.help"] = "El saldo parte del importe que indiques y cuenta los movimientos asignados a la cuenta desde esa fecha."
@@ -879,6 +887,10 @@ private fun es3(m: HashMap<String, String>) {
 internal val ES: Map<String, String> = HashMap<String, String>().also { m -> es0(m); es1(m); es2(m); es3(m) }
 
 private fun de0(m: HashMap<String, String>) {
+    m["about.title"] = "Über die App"
+    m["about.text"] = "Quattrino wurde von Marco Giannini entwickelt. Es ist freie Software (GPL-Lizenz)."
+    m["about.mail"] = "Schreiben an"
+    m["about.blog"] = "Der Blog"
     m["ac.title"] = "Konten"
     m["ac.manage"] = "Konten verwalten"
     m["ac.help"] = "Der Saldo beginnt mit dem angegebenen Betrag und zählt die Buchungen, die dem Konto ab diesem Datum zugeordnet sind."
