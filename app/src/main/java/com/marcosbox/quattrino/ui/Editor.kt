@@ -35,18 +35,44 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.time.LocalDate
 
+/** Categorie visibili prima di "Altro": con quel tasto fanno tre righe da tre. */
+private const val CATEGORY_LIMIT = 8
+
 /** Griglia di categorie: tre per riga. */
 @Composable
 fun CategoryPicker(app: AppState, options: List<Category>, selected: String, onSelect: (String) -> Unit) {
+    var all by remember { mutableStateOf(false) }
+    val long = options.size > CATEGORY_LIMIT + 1
+    var shown = options
+    if (long && !all) {
+        shown = options.take(CATEGORY_LIMIT)
+        // La categoria scelta resta sempre in vista, anche se è tra quelle nascoste.
+        val chosen = options.firstOrNull { it.id == selected }
+        if (chosen != null && chosen !in shown) shown = shown.dropLast(1) + chosen
+    }
+    // null = il tasto "Altro"/"Meno".
+    val tiles: List<Category?> = if (long) shown + null else shown
     Muted(app.t("sheet.category"))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (row in options.chunked(3)) Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (row in tiles.chunked(3)) Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (c in row) {
+                if (c == null) {
+                    val shape = RoundedCornerShape(12.dp)
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight().heightIn(min = 72.dp).clip(shape).border(1.dp, C.line, shape)
+                            .clickable { all = !all }.padding(6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                    ) {
+                        Lucide("ellipsis", 22.dp, C.text)
+                        Text(app.t(if (all) "cats.less" else "cats.more"), color = C.text, fontSize = 12.sp, lineHeight = 14.sp)
+                    }
+                    continue
+                }
                 val on = c.id == selected
                 val shape = RoundedCornerShape(12.dp)
                 Column(
                     Modifier.weight(1f).fillMaxHeight().heightIn(min = 72.dp).clip(shape).background(if (on) C.accent else Color.Transparent)
-                        .border(1.dp, if (on) C.accent else C.line, shape).clickable { onSelect(c.id) }.padding(6.dp),
+                        .border(1.dp, if (on) C.accent else C.line, shape).clickable { onSelect(c.id); all = false }.padding(6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
                     CategoryIcon(c, 22.dp, if (on) Color.Black else C.text)

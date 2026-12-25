@@ -111,6 +111,14 @@ class AppState(val storage: Storage, context: android.content.Context) : SyncHos
         sync.changed()
     }
 
+    /** Al primo avvio, finché non ci sono movimenti. */
+    var tutorial by mutableStateOf(!storage.isLocked() && !storage.prefs.getBoolean("tutorial", false) && book?.transactions().isNullOrEmpty())
+
+    fun closeTutorial() {
+        tutorial = false
+        storage.prefs.edit().putBoolean("tutorial", true).apply()
+    }
+
     fun chooseTheme(value: String) {
         theme = value
         storage.prefs.edit().putString("theme", value).apply()

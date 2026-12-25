@@ -133,6 +133,7 @@ fun App(app: AppState) {
         }
     }
     editor?.let { req -> TransactionSheet(app, req.tx) { editor = null } }
+    if (app.tutorial && editor == null) Tutorial(app) { app.closeTutorial() }
 }
 
 @Composable

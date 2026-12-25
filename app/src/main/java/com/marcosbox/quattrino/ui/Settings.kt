@@ -53,6 +53,7 @@ fun Settings(app: AppState, focus: String?, onFocused: () -> Unit) {
     HistoryPanel(app)
     Box(Modifier.bringIntoViewRequester(backup)) { BackupPanel(app) }
     ImportPanel(app)
+    Btn(app.t("tut.again")) { app.tutorial = true }
     Muted(app.t("se.footer", "version" to BuildConfig.VERSION_NAME, "id" to app.storage.device))
 }
 
