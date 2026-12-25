@@ -2,7 +2,7 @@
 
 # Quattrino per Android
 
-Versione nativa (Kotlin, Jetpack Compose) di [Quattrino](https://github.com/marcogiannini/quattrino), l'app per le spese personali. I dati restano sul telefono.
+Versione nativa (Kotlin, Jetpack Compose) di [Quattrino](https://github.com/marcogiannini/quattrino), l'app per le spese personali. I dati restano sul telefono, a meno che tu non attivi la sincronizzazione, con il tuo server o con Google Drive.
 
 ## Dove scaricarla
 
