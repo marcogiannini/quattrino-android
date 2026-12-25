@@ -1,5 +1,11 @@
 package com.marcosbox.quattrino.ui
 
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.Text
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.sp
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,6 +29,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 private fun time(app: AppState, at: Long) = if (at == 0L) "" else Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm", app.locale))
+
+private const val GUIDE_URL = "https://github.com/marcogiannini/quattrino/blob/main/docs/INSTALLAZIONE.md"
 
 /** La riga in cima a ogni schermata. */
 fun syncLabel(app: AppState): String = when (app.sync.status) {
@@ -104,6 +112,15 @@ private fun Connect(app: AppState) {
     if (app.sync.provider == "off") Segmented(listOf("server" to app.t("sy.p.server"), "drive" to app.t("sy.p.google")), kind) { kind = it; error = "" }
     if (kind == "server") {
         Muted(app.tr("L’indirizzo dove hai installato la tua web app di Quattrino.", "The address where you installed your own Quattrino web app."))
+        if (app.sync.provider == "off") {
+            val links = LocalUriHandler.current
+            Text(
+                app.tr("Non hai un server? Scopri come installare la web app", "No server yet? See how to install the web app"),
+                color = C.accentInk, fontSize = 14.sp, fontWeight = FontWeight.Bold, textDecoration = TextDecoration.Underline,
+                modifier = Modifier.clickable { runCatching { links.openUri(GUIDE_URL) } }.padding(vertical = 8.dp),
+            )
+            Muted(app.tr("Per utenti un po’ esperti. Se preferisci una strada più semplice, usa Google Drive.", "For fairly experienced users. For something simpler, use Google Drive."))
+        }
         Field(app.tr("Indirizzo del tuo server", "Your server address"), url, { url = it; login = null; needCode = false }, placeholder = "https://…")
         when (login) {
             null -> Btn(app.tr("Continua", "Continue"), primary = true, enabled = !busy && url.isNotBlank()) { attempt { login = app.sync.hasLogin(url) } }
