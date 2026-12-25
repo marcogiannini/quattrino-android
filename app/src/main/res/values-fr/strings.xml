@@ -1,3 +1,4 @@
 <resources>
     <string name="new_tx">Nouvelle opération</string>
+    <string name="widget_new">Nouvelle dépense</string>
 </resources>

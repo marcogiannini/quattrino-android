@@ -132,13 +132,42 @@ fun TransactionSheet(app: AppState, tx: Tx?, onClose: () -> Unit) {
         categoryOptions(book, income, tx?.takeIf { it.income == income }?.categoryId).sortedByDescending { used[it.id] ?: 0 }
     }
     var categoryId by remember { mutableStateOf(tx?.categoryId ?: "") }
-    val effective = options.firstOrNull { it.id == categoryId }?.id ?: options.firstOrNull()?.id ?: ""
+    // Per un movimento nuovo la nota suggerisce la categoria, finché non se ne sceglie una a mano.
+    var picked by remember { mutableStateOf(tx != null) }
+    val suggested = remember(picked, note, income, options) {
+        if (picked) null else suggestCategory(note, income, previous, options.map { it.id }.toSet())
+    }
+    val effective = suggested ?: options.firstOrNull { it.id == categoryId }?.id ?: options.firstOrNull()?.id ?: ""
+    fun nameOf(id: String) = app.categoryName(options.firstOrNull { it.id == id })
+    // Spesa divisa: ogni parte è (categoria, importo); ciò che avanza va alla categoria scelta sopra.
+    var parts by remember { mutableStateOf(listOf<Pair<String, String>>()) }
+    val rest = (parseCents(amount) ?: 0L) - parts.sumOf { parseCents(it.second) ?: 0L }
 
     Sheet(app.t(if (tx != null) "sheet.edit" else "sheet.new"), onClose) {
         if (tx?.recurringId != null) Muted(app.t("sheet.fromRecurring"))
         Segmented(listOf(false to app.t("common.expenseSingle"), true to app.t("common.incomeSingle")), income) { income = it }
         Field(app.t("sheet.amount", "currency" to app.currency), amount, { amount = it }, number = true, placeholder = "0,00", big = true, max = 16)
-        CategoryPicker(app, options, effective) { categoryId = it }
+        CategoryPicker(app, options, effective) {
+            picked = true
+            categoryId = it
+        }
+        if (tx == null) {
+            parts.forEachIndexed { i, part ->
+                Select(app.t("sheet.splitCategory", "n" to i + 2), options.map { it.id to app.categoryName(it) }, part.first) { id ->
+                    parts = parts.mapIndexed { j, p -> if (j == i) id to p.second else p }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Field(app.t("sheet.splitAmount", "n" to i + 2), part.second, { v -> parts = parts.mapIndexed { j, p -> if (j == i) p.first to v else p } },
+                        Modifier.weight(1f), number = true, placeholder = "0,00", max = 16)
+                    Btn(app.t("sheet.splitRemove"), small = true) { parts = parts.filterIndexed { j, _ -> j != i } }
+                }
+            }
+            if (parts.isNotEmpty() && rest > 0) Muted(app.t("sheet.splitRest", "name" to nameOf(effective), "amount" to app.money(rest)))
+            Btn(app.t(if (parts.isEmpty()) "sheet.split" else "sheet.splitAdd"), small = true) {
+                val used = parts.map { it.first } + effective
+                parts = parts + ((options.firstOrNull { it.id !in used }?.id ?: effective) to "")
+            }
+        }
         PaymentPicker(app, payment) { payment = it }
         AccountSelect(app, accountId) { accountId = it }
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -148,6 +177,7 @@ fun TransactionSheet(app: AppState, tx: Tx?, onClose: () -> Unit) {
             Chip(app.t("sheet.yesterday"), date == today.minusDays(1)) { date = today.minusDays(1) }
         }
         Field(app.t("sheet.note"), note, { note = it }, max = 200)
+        if (suggested != null) Muted(app.t("sheet.suggested", "name" to nameOf(suggested)))
         ReceiptField(app, receiptId, { receiptId = it }) { busy = it }
         ErrorText(error)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -163,8 +193,16 @@ fun TransactionSheet(app: AppState, tx: Tx?, onClose: () -> Unit) {
                 if (cents == null) {
                     error = app.t("sheet.amountInvalid")
                 } else {
-                    val problem = app.edit { it.save(tx?.id, TxInput(income, cents, effective, date, note, payment, accountId, receiptId)) }
-                    if (problem == null) onClose() else error = problem
+                    val main = TxInput(income, cents, effective, date, note, payment, accountId, receiptId)
+                    val split = parts.map { main.copy(categoryId = it.first, cents = parseCents(it.second) ?: 0L, receiptId = null) }
+                    if (split.isNotEmpty() && (split.any { it.cents <= 0 } || rest <= 0)) {
+                        error = app.t("sheet.splitInvalid")
+                    } else {
+                        val problem = app.edit {
+                            if (split.isEmpty()) it.save(tx?.id, main) else it.saveSplit(listOf(main.copy(cents = rest)) + split)
+                        }
+                        if (problem == null) onClose() else error = problem
+                    }
                 }
             }
         }

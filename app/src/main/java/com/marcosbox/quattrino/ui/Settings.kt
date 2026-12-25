@@ -48,6 +48,8 @@ fun Settings(app: AppState, focus: String?, onFocused: () -> Unit) {
         Select(null, listOf("EUR", "USD", "GBP", "CHF").map { it to it }, app.currency) { c -> app.edit { it.updateSettings(currency = c) } }
     }
     LockPanel(app)
+    GuardPanel(app)
+    AlertsPanel(app)
     Box(Modifier.bringIntoViewRequester(accounts)) { AccountsPanel(app) }
     RecurringPanel(app)
     CategoriesPanel(app)

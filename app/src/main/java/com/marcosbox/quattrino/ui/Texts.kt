@@ -441,7 +441,33 @@ private fun it3(m: HashMap<String, String>) {
     m["fatal.help"] = "Se usi la navigazione privata o hai bloccato l’archiviazione del sito, riprova da una finestra normale. I tuoi dati non sono stati modificati."
 }
 
-internal val IT: Map<String, String> = HashMap<String, String>().also { m -> it0(m); it1(m); it2(m); it3(m) }
+private fun it4(m: HashMap<String, String>) {
+    m["bk.xlsx"] = "Esporta in Excel"
+    m["bk.xlsxSaved"] = "File Excel salvato."
+    m["sheet.suggested"] = "Categoria suggerita: {name}"
+    m["sheet.split"] = "Dividi in più categorie"
+    m["sheet.splitAdd"] = "Aggiungi un’altra parte"
+    m["sheet.splitRest"] = "A “{name}” restano {amount}"
+    m["sheet.splitInvalid"] = "Le parti devono avere un importo e, sommate, restare sotto il totale."
+    m["sheet.splitRemove"] = "Togli questa parte"
+    m["sheet.splitCategory"] = "Categoria della parte {n}"
+    m["sheet.splitAmount"] = "Importo della parte {n}"
+    m["bio.title"] = "Blocco con impronta o volto"
+    m["bio.help"] = "Per aprire l’app serve l’impronta, il volto o il blocco schermo del telefono."
+    m["bio.unlock"] = "Sblocca Quattrino"
+    m["bio.unavailable"] = "Imposta prima un blocco schermo sul telefono."
+    m["ntf.title"] = "Notifiche delle scadenze"
+    m["ntf.help"] = "Un avviso la mattina, il giorno prima e il giorno di una spesa ricorrente. Con il blocco a passphrase l’avviso non riporta nomi né importi."
+    m["ntf.denied"] = "Le notifiche di Quattrino sono disattivate: attivale dalle impostazioni del telefono."
+    m["ntf.channel"] = "Scadenze"
+    m["ntf.today"] = "Oggi: {items}"
+    m["ntf.tomorrow"] = "Domani: {items}"
+    m["ntf.generic"] = "Hai una spesa in scadenza."
+    m["toggle.off"] = "Disattivo"
+    m["toggle.on"] = "Attivo"
+}
+
+internal val IT: Map<String, String> = HashMap<String, String>().also { m -> it0(m); it1(m); it2(m); it3(m); it4(m) }
 
 private fun en0(m: HashMap<String, String>) {
     m["about.title"] = "About"
@@ -882,4 +908,30 @@ private fun en3(m: HashMap<String, String>) {
     m["fatal.help"] = "If you are using private browsing or have blocked site storage, try again from a normal window. Your data has not been changed."
 }
 
-internal val EN: Map<String, String> = HashMap<String, String>().also { m -> en0(m); en1(m); en2(m); en3(m) }
+private fun en4(m: HashMap<String, String>) {
+    m["bk.xlsx"] = "Export to Excel"
+    m["bk.xlsxSaved"] = "Excel file saved."
+    m["sheet.suggested"] = "Suggested category: {name}"
+    m["sheet.split"] = "Split across categories"
+    m["sheet.splitAdd"] = "Add another part"
+    m["sheet.splitRest"] = "“{name}” gets the remaining {amount}"
+    m["sheet.splitInvalid"] = "Each part needs an amount, and together they must stay below the total."
+    m["sheet.splitRemove"] = "Remove this part"
+    m["sheet.splitCategory"] = "Category of part {n}"
+    m["sheet.splitAmount"] = "Amount of part {n}"
+    m["bio.title"] = "Fingerprint or face lock"
+    m["bio.help"] = "Opening the app requires your fingerprint, face or the phone screen lock."
+    m["bio.unlock"] = "Unlock Quattrino"
+    m["bio.unavailable"] = "Set up a screen lock on your phone first."
+    m["ntf.title"] = "Due date notifications"
+    m["ntf.help"] = "A morning reminder, the day before and on the day of a recurring expense. With the passphrase lock on, it shows no names or amounts."
+    m["ntf.denied"] = "Quattrino notifications are off: turn them on in the phone settings."
+    m["ntf.channel"] = "Due dates"
+    m["ntf.today"] = "Today: {items}"
+    m["ntf.tomorrow"] = "Tomorrow: {items}"
+    m["ntf.generic"] = "You have an expense coming due."
+    m["toggle.off"] = "Off"
+    m["toggle.on"] = "On"
+}
+
+internal val EN: Map<String, String> = HashMap<String, String>().also { m -> en0(m); en1(m); en2(m); en3(m); en4(m) }

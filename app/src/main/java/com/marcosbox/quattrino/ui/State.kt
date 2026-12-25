@@ -9,6 +9,7 @@ import com.marcosbox.quattrino.data.BookException
 import com.marcosbox.quattrino.data.Category
 import com.marcosbox.quattrino.data.Storage
 import com.marcosbox.quattrino.data.formatCents
+import com.marcosbox.quattrino.notify.DueAlerts
 import com.marcosbox.quattrino.sync.SyncController
 import com.marcosbox.quattrino.sync.SyncHost
 import java.time.LocalDate
@@ -20,7 +21,7 @@ import java.util.Locale
 class Toast(val message: String, val undo: (() -> Unit)?)
 
 /** Stato dell'app: il registro, la sua revisione (per ridisegnare) e le preferenze di questo dispositivo. */
-class AppState(val storage: Storage, context: android.content.Context) : SyncHost {
+class AppState(val storage: Storage, private val context: android.content.Context) : SyncHost {
     val sync by lazy { SyncController(context, this) }
     override var book by mutableStateOf<Book?>(null)
         private set
@@ -82,6 +83,7 @@ class AppState(val storage: Storage, context: android.content.Context) : SyncHos
         val b = book ?: return
         saveError = try {
             storage.save(b)
+            DueAlerts.remember(context, b)
             false
         } catch (e: Exception) {
             true

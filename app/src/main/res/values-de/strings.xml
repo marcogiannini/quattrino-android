@@ -1,3 +1,4 @@
 <resources>
     <string name="new_tx">Neue Buchung</string>
+    <string name="widget_new">Neue Ausgabe</string>
 </resources>

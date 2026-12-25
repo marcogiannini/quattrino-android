@@ -22,6 +22,7 @@ import java.nio.charset.CodingErrorAction
 import java.time.LocalDate
 
 private const val MAX_BACKUP = 25 * 1024 * 1024
+private const val XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 /** Legge un file scelto dall'utente, fino a `limit` byte; `null` se è più grande. */
 private fun read(context: Context, uri: Uri, limit: Int): ByteArray? {
@@ -68,6 +69,15 @@ fun BackupPanel(app: AppState) {
         }
     }
 
+    val xlsx = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(XLSX_MIME)) { uri ->
+        val book = app.book
+        if (uri != null && book != null) {
+            val categories = book.categories().associateBy { it.id }
+            val data = toXlsx(book.transactions(), app.t("csv.header"), app.t("csv.income"), app.t("csv.expense"), { id -> categories[id]?.let(app::categoryName) ?: app.t("csv.removed") }, app::paymentName)
+            message = if (runCatching { write(context, uri, data) }.isSuccess) app.t("bk.xlsxSaved") else app.t("common.unexpected")
+        }
+    }
+
     fun restore(uri: Uri) {
         val book = app.book ?: return
         val secret = pass
@@ -108,6 +118,7 @@ fun BackupPanel(app: AppState) {
             Btn(app.t("bk.export"), primary = true) { export.launch("quattrino-backup-${LocalDate.now()}.${if (pass.isEmpty()) "json" else "quattrino"}") }
             Btn(app.t("bk.csv")) { csv.launch("quattrino-${app.t("bk.csvName")}-${LocalDate.now()}.csv") }
         }
+        Btn(app.t("bk.xlsx")) { xlsx.launch("quattrino-${app.t("bk.csvName")}-${LocalDate.now()}.xlsx") }
         Muted(app.t("bk.mode"))
         Segmented(listOf("merge" to app.t("bk.merge"), "replace" to app.t("bk.replace")), mode) { mode = it }
         Btn(app.t("bk.restoreBtn")) { pick.launch(arrayOf("*/*")) }

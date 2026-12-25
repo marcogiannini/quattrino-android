@@ -442,7 +442,33 @@ private fun fr3(m: HashMap<String, String>) {
     m["fatal.help"] = "En navigation privée ou si le stockage du site est bloqué, réessayez dans une fenêtre normale. Vos données n’ont pas été modifiées."
 }
 
-internal val FR: Map<String, String> = HashMap<String, String>().also { m -> fr0(m); fr1(m); fr2(m); fr3(m) }
+private fun fr4(m: HashMap<String, String>) {
+    m["bk.xlsx"] = "Exporter vers Excel"
+    m["bk.xlsxSaved"] = "Fichier Excel enregistré."
+    m["sheet.suggested"] = "Catégorie suggérée : {name}"
+    m["sheet.split"] = "Répartir sur plusieurs catégories"
+    m["sheet.splitAdd"] = "Ajouter une autre part"
+    m["sheet.splitRest"] = "Il reste {amount} pour « {name} »"
+    m["sheet.splitInvalid"] = "Chaque part doit avoir un montant et leur somme doit rester inférieure au total."
+    m["sheet.splitRemove"] = "Retirer cette part"
+    m["sheet.splitCategory"] = "Catégorie de la part {n}"
+    m["sheet.splitAmount"] = "Montant de la part {n}"
+    m["bio.title"] = "Verrouillage par empreinte ou visage"
+    m["bio.help"] = "L’ouverture de l’application demande votre empreinte, votre visage ou le verrouillage du téléphone."
+    m["bio.unlock"] = "Déverrouiller Quattrino"
+    m["bio.unavailable"] = "Configurez d’abord un verrouillage d’écran sur le téléphone."
+    m["ntf.title"] = "Notifications d’échéances"
+    m["ntf.help"] = "Un rappel le matin, la veille et le jour d’une dépense récurrente. Avec le verrouillage par phrase secrète, il n’affiche ni noms ni montants."
+    m["ntf.denied"] = "Les notifications de Quattrino sont désactivées : activez-les dans les réglages du téléphone."
+    m["ntf.channel"] = "Échéances"
+    m["ntf.today"] = "Aujourd’hui : {items}"
+    m["ntf.tomorrow"] = "Demain : {items}"
+    m["ntf.generic"] = "Une dépense arrive à échéance."
+    m["toggle.off"] = "Désactivé"
+    m["toggle.on"] = "Activé"
+}
+
+internal val FR: Map<String, String> = HashMap<String, String>().also { m -> fr0(m); fr1(m); fr2(m); fr3(m); fr4(m) }
 
 private fun es0(m: HashMap<String, String>) {
     m["about.title"] = "Acerca de"
@@ -884,7 +910,33 @@ private fun es3(m: HashMap<String, String>) {
     m["fatal.help"] = "Si usas navegación privada o has bloqueado el almacenamiento, prueba en una ventana normal. Tus datos no se han modificado."
 }
 
-internal val ES: Map<String, String> = HashMap<String, String>().also { m -> es0(m); es1(m); es2(m); es3(m) }
+private fun es4(m: HashMap<String, String>) {
+    m["bk.xlsx"] = "Exportar a Excel"
+    m["bk.xlsxSaved"] = "Archivo Excel guardado."
+    m["sheet.suggested"] = "Categoría sugerida: {name}"
+    m["sheet.split"] = "Dividir en varias categorías"
+    m["sheet.splitAdd"] = "Añadir otra parte"
+    m["sheet.splitRest"] = "A “{name}” le quedan {amount}"
+    m["sheet.splitInvalid"] = "Cada parte necesita un importe y la suma debe quedar por debajo del total."
+    m["sheet.splitRemove"] = "Quitar esta parte"
+    m["sheet.splitCategory"] = "Categoría de la parte {n}"
+    m["sheet.splitAmount"] = "Importe de la parte {n}"
+    m["bio.title"] = "Bloqueo con huella o rostro"
+    m["bio.help"] = "Para abrir la app se necesita la huella, el rostro o el bloqueo de pantalla del teléfono."
+    m["bio.unlock"] = "Desbloquear Quattrino"
+    m["bio.unavailable"] = "Configura antes un bloqueo de pantalla en el teléfono."
+    m["ntf.title"] = "Notificaciones de vencimientos"
+    m["ntf.help"] = "Un aviso por la mañana, el día antes y el día de un gasto recurrente. Con el bloqueo por frase secreta no muestra nombres ni importes."
+    m["ntf.denied"] = "Las notificaciones de Quattrino están desactivadas: actívalas en los ajustes del teléfono."
+    m["ntf.channel"] = "Vencimientos"
+    m["ntf.today"] = "Hoy: {items}"
+    m["ntf.tomorrow"] = "Mañana: {items}"
+    m["ntf.generic"] = "Tienes un gasto a punto de vencer."
+    m["toggle.off"] = "Desactivado"
+    m["toggle.on"] = "Activado"
+}
+
+internal val ES: Map<String, String> = HashMap<String, String>().also { m -> es0(m); es1(m); es2(m); es3(m); es4(m) }
 
 private fun de0(m: HashMap<String, String>) {
     m["about.title"] = "Über die App"
@@ -1326,4 +1378,30 @@ private fun de3(m: HashMap<String, String>) {
     m["fatal.help"] = "Falls du im privaten Modus surfst oder den Website-Speicher blockiert hast, versuche es in einem normalen Fenster. Deine Daten wurden nicht verändert."
 }
 
-internal val DE: Map<String, String> = HashMap<String, String>().also { m -> de0(m); de1(m); de2(m); de3(m) }
+private fun de4(m: HashMap<String, String>) {
+    m["bk.xlsx"] = "Nach Excel exportieren"
+    m["bk.xlsxSaved"] = "Excel-Datei gespeichert."
+    m["sheet.suggested"] = "Vorgeschlagene Kategorie: {name}"
+    m["sheet.split"] = "Auf mehrere Kategorien aufteilen"
+    m["sheet.splitAdd"] = "Weiteren Teil hinzufügen"
+    m["sheet.splitRest"] = "Für „{name}“ bleiben {amount}"
+    m["sheet.splitInvalid"] = "Jeder Teil braucht einen Betrag, und zusammen müssen sie unter der Gesamtsumme bleiben."
+    m["sheet.splitRemove"] = "Diesen Teil entfernen"
+    m["sheet.splitCategory"] = "Kategorie von Teil {n}"
+    m["sheet.splitAmount"] = "Betrag von Teil {n}"
+    m["bio.title"] = "Sperre mit Fingerabdruck oder Gesicht"
+    m["bio.help"] = "Zum Öffnen der App braucht es Fingerabdruck, Gesicht oder die Bildschirmsperre des Telefons."
+    m["bio.unlock"] = "Quattrino entsperren"
+    m["bio.unavailable"] = "Richte zuerst eine Bildschirmsperre auf dem Telefon ein."
+    m["ntf.title"] = "Benachrichtigungen zu Fälligkeiten"
+    m["ntf.help"] = "Eine Erinnerung am Morgen, am Vortag und am Tag einer wiederkehrenden Ausgabe. Mit Passphrasen-Sperre zeigt sie weder Namen noch Beträge."
+    m["ntf.denied"] = "Die Benachrichtigungen von Quattrino sind aus: aktiviere sie in den Telefoneinstellungen."
+    m["ntf.channel"] = "Fälligkeiten"
+    m["ntf.today"] = "Heute: {items}"
+    m["ntf.tomorrow"] = "Morgen: {items}"
+    m["ntf.generic"] = "Eine Ausgabe wird fällig."
+    m["toggle.off"] = "Aus"
+    m["toggle.on"] = "An"
+}
+
+internal val DE: Map<String, String> = HashMap<String, String>().also { m -> de0(m); de1(m); de2(m); de3(m); de4(m) }

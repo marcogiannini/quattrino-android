@@ -159,6 +159,14 @@ class Book(private var snapshot: JSONObject, private val device: String, private
         return key
     }
 
+    /** Spesa divisa: un movimento per parte. O entrano tutti, o nessuno. */
+    fun saveSplit(parts: List<TxInput>) {
+        val trial = copy()
+        parts.forEach { trial.save(null, it) }
+        snapshot = trial.snapshot
+        lastStamp = trial.lastStamp
+    }
+
     /** Cancellazione logica, come nella web app. */
     fun delete(id: String) = drop("transactions", id)
 

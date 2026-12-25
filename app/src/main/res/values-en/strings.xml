@@ -1,3 +1,4 @@
 <resources>
     <string name="new_tx">New transaction</string>
+    <string name="widget_new">New expense</string>
 </resources>
