@@ -14,8 +14,8 @@ android {
         applicationId = "com.marcosbox.quattrino"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.4.1"
+        versionCode = 6
+        versionName = "0.5.0"
     }
 
     // La chiave di caricamento non sta nel repository: arriva dai segreti di GitHub.

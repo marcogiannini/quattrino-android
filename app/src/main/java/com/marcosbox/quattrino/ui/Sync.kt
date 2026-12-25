@@ -30,7 +30,8 @@ import java.time.format.DateTimeFormatter
 
 private fun time(app: AppState, at: Long) = if (at == 0L) "" else Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm", app.locale))
 
-private const val GUIDE_URL = "https://github.com/marcogiannini/quattrino/blob/main/docs/INSTALLAZIONE.md"
+private const val GUIDE_URL = "https://github.com/marcogiannini/quattrino/blob/main/docs/INSTALLAZIONE"
+private fun guideUrl(lang: String) = GUIDE_URL + (if (lang == "it") "" else ".$lang") + ".md"
 
 /** La riga in cima a ogni schermata. */
 fun syncLabel(app: AppState): String = when (app.sync.status) {
@@ -117,7 +118,7 @@ private fun Connect(app: AppState) {
             Text(
                 app.tr("Non hai un server? Scopri come installare la web app", "No server yet? See how to install the web app"),
                 color = C.accentInk, fontSize = 14.sp, fontWeight = FontWeight.Bold, textDecoration = TextDecoration.Underline,
-                modifier = Modifier.clickable { runCatching { links.openUri(GUIDE_URL) } }.padding(vertical = 8.dp),
+                modifier = Modifier.clickable { runCatching { links.openUri(guideUrl(app.lang)) } }.padding(vertical = 8.dp),
             )
             Muted(app.tr("Per utenti un po’ esperti. Se preferisci una strada più semplice, usa Google Drive.", "For fairly experienced users. For something simpler, use Google Drive."))
         }

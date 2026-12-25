@@ -170,9 +170,7 @@ fun ImportPanel(app: AppState) {
     val table = sheets.getOrNull(index)?.table
     val plan = remember(table, monthFirst, create, app.rev) {
         table?.let {
-            val aliases = IT.keys.filter { k -> k.startsWith("cat.") }
-                .flatMap { k -> listOf(IT.getValue(k) to "cat-" + k.removePrefix("cat."), EN.getValue(k) to "cat-" + k.removePrefix("cat.")) }.toMap()
-            planImport(it, book.categories(), book.transactions(), monthFirst, create, aliases)
+            planImport(it, book.categories(), book.transactions(), monthFirst, create, categoryAliases())
         }
     }
 

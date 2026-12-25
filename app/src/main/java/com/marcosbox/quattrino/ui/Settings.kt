@@ -38,7 +38,7 @@ fun Settings(app: AppState, focus: String?, onFocused: () -> Unit) {
     Card {
         H2(app.t("se.language"))
         Muted(app.t("se.languageHelp").substringBefore(". ") + ".")
-        Select(null, listOf("it-IT" to "Italiano", "en-US" to "English"), if (app.lang == "en") "en-US" else "it-IT") { l -> app.edit { it.updateSettings(locale = l) } }
+        Select(null, LANGUAGES, LANGUAGES.first { it.first.startsWith(app.lang) }.first) { l -> app.edit { it.updateSettings(locale = l) } }
         H2(app.t("set.theme"))
         Segmented(listOf("dark", "light", "auto").map { it to app.t("theme.$it") }, app.theme) { app.chooseTheme(it) }
         H2(app.t("se.currency"))

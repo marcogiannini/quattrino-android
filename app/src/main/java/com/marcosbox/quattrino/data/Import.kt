@@ -54,12 +54,12 @@ fun findTable(rows: List<List<String>>): Table? {
         val header = rows[i].map { it.trim() }
         val names = header.map(::norm)
         fun find(vararg keys: String) = names.indexOfFirst { it in keys }.takeIf { it >= 0 }
-        val date = find("data", "date", "giorno", "day") ?: continue
-        val amount = find("importo", "amount", "valore", "value", "totale", "total", "ammontare") ?: continue
+        val date = find("data", "date", "giorno", "day", "fecha", "datum", "jour", "dia", "tag") ?: continue
+        val amount = find("importo", "amount", "valore", "value", "totale", "total", "ammontare", "montant", "importe", "betrag", "cantidad", "summe") ?: continue
         val cols = Columns(
-            date, amount, find("tipo", "type", "segno"), find("categoria", "category"),
-            find("nota", "note", "notes", "descrizione", "description", "causale", "memo"),
-            find("pagamento", "metodo", "metodopagamento", "payment", "paymentmethod", "method"),
+            date, amount, find("tipo", "type", "segno", "art", "typ"), find("categoria", "category", "categorie", "kategorie"),
+            find("nota", "note", "notes", "descrizione", "description", "causale", "memo", "notiz", "descripcion", "libelle", "beschreibung", "verwendungszweck"),
+            find("pagamento", "metodo", "metodopagamento", "payment", "paymentmethod", "method", "paiement", "moyendepaiement", "pago", "metododepago", "zahlung", "zahlungsart"),
         )
         return Table(header, rows.drop(i + 1), cols)
     }
@@ -67,13 +67,13 @@ fun findTable(rows: List<List<String>>): Table? {
 }
 
 private val PAYMENT_ALIASES = mapOf(
-    "cash" to "contanti contante cash",
-    "debit" to "bancomat debito cartadidebito debit debitcard pos",
-    "credit" to "carta cartadicredito credito credit creditcard",
-    "transfer" to "bonifico transfer banktransfer wire",
-    "direct-debit" to "addebito addebitodiretto rid sdd directdebit domiciliazione",
-    "wallet" to "paypal applepay googlepay satispay wallet portafoglio portafogliodigitale digitalwallet",
-    "other" to "altro altrometodo other othermethod",
+    "cash" to "contanti contante cash especes efectivo bargeld bar",
+    "debit" to "bancomat debito cartadidebito debit debitcard pos cartededebit tarjetadedebito debitkarte eckarte",
+    "credit" to "carta cartadicredito credito credit creditcard cartedecredit tarjetadecredito kreditkarte",
+    "transfer" to "bonifico transfer banktransfer wire virement transferencia uberweisung",
+    "direct-debit" to "addebito addebitodiretto rid sdd directdebit domiciliazione prelevement domiciliacion lastschrift",
+    "wallet" to "paypal applepay googlepay satispay wallet portafoglio portafogliodigitale digitalwallet portefeuillenumerique monederodigital digitalegeldborse",
+    "other" to "altro altrometodo other othermethod autremoyen otrometodo anderezahlungsart",
 ).flatMap { (code, words) -> words.split(' ').map { it to code } }.toMap()
 
 fun parsePayment(raw: String): String? = PAYMENT_ALIASES[norm(raw)]
@@ -99,8 +99,8 @@ fun parseSigned(raw: String): Pair<Long, Boolean>? {
     return parseCents(s)?.let { it to negative }
 }
 
-private val INCOME_WORDS = setOf("entrata", "entrate", "income", "credit", "credito", "accredito", "in", "+")
-private val EXPENSE_WORDS = setOf("uscita", "uscite", "spesa", "expense", "debit", "debito", "addebito", "out", "-")
+private val INCOME_WORDS = setOf("entrata", "entrate", "income", "credit", "credito", "accredito", "in", "+", "revenu", "revenus", "ingreso", "ingresos", "einnahme", "einnahmen")
+private val EXPENSE_WORDS = setOf("uscita", "uscite", "spesa", "expense", "debit", "debito", "addebito", "out", "-", "dépense", "depense", "dépenses", "depenses", "gasto", "gastos", "ausgabe", "ausgaben")
 
 /** Toglie l'apostrofo che l'esportazione mette davanti alle "formule". */
 private fun unquote(s: String) = if (Regex("^'[=+\\-@\t\r].*").containsMatchIn(s)) s.drop(1) else s

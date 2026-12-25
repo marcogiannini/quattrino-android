@@ -126,22 +126,26 @@ class AppState(val storage: Storage, context: android.content.Context) : SyncHos
 
     // ------------------------------------------------------------ lingua e formati
 
-    val lang: String get() = if (localeTag.startsWith("en")) "en" else "it"
+    val lang: String get() = langOf(localeTag)
     private val localeTag: String get() {
         rev
-        return book?.locale ?: if (Locale.getDefault().language == "it") "it-IT" else "en-US"
+        return book?.locale ?: defaultLocale(Locale.getDefault().language)
     }
     val locale: Locale get() = Locale.forLanguageTag(localeTag)
     val currency: String get() { rev; return book?.currency ?: "EUR" }
 
     fun t(key: String, vararg args: Pair<String, Any?>): String {
-        var s = (if (lang == "en") EN else IT)[key] ?: key
+        var s = TEXTS.getValue(lang)[key] ?: key
         for ((k, v) in args) s = s.replace("{$k}", v.toString())
         return s
     }
 
     /** Testi che esistono solo nell'app Android. */
-    fun tr(it: String, en: String): String = if (lang == "en") en else it
+    fun tr(it: String, en: String): String = when (lang) {
+        "it" -> it
+        "en" -> en
+        else -> ONLY[lang]?.get(en) ?: en
+    }
 
     fun money(cents: Long): String = formatCents(cents, currency, locale.toLanguageTag())
 
