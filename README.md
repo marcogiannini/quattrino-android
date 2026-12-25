@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.svg" alt="Logo di Quattrino" width="128"></p>
+
 # Quattrino per Android
 
 Versione nativa (Kotlin, Jetpack Compose) di [Quattrino](https://github.com/marcogiannini/quattrino), l'app per le spese personali. I dati restano sul telefono.
