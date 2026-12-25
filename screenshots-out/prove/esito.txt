@@ -1,0 +1,3 @@
+notifica: True
+widget registrato: True
+crash:
