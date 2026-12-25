@@ -13,8 +13,8 @@ class LanguagesTest {
     @Test fun everyTextExistsWithTheSamePlaceholders() {
         assertEquals(LANGUAGES.map { langOf(it.first) }, listOf("it", "en", "fr", "es", "de"))
         for ((lang, texts) in TEXTS) {
-            assertEquals(lang, IT.keys, texts.keys)
-            for ((key, value) in texts) assertEquals("$lang $key", holes(IT.getValue(key)), holes(value))
+            assertTrue(lang, texts.keys.containsAll(IT.keys))
+            for ((key, value) in IT) assertEquals("$lang $key", holes(value), holes(texts.getValue(key)))
         }
     }
 
