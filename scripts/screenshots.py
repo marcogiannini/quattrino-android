@@ -58,7 +58,7 @@ def demo(locale, info):
 def install_data(data, extra=""):
     sh("am", "force-stop", PKG)
     open("data.json", "w").write(json.dumps(data, ensure_ascii=False))
-    open("app.xml", "w").write('<?xml version="1.0" encoding="utf-8" standalone="yes" ?><map><boolean name="tutorial" value="true" />' + extra + "</map>")
+    open("app.xml", "w").write('<?xml version="1.0" encoding="utf-8" standalone="yes" ?><map><boolean name="tutorial" value="true" /><long name="backupAt" value="' + str(int(time.time() * 1000)) + '" />' + extra + "</map>")
     for src, dst in [("data.json", "files/quattrino.json"), ("app.xml", "shared_prefs/app.xml")]:
         subprocess.run(["adb", "push", src, "/data/local/tmp/" + src], check=True, capture_output=True)
         sh("run-as", PKG, "mkdir", "-p", dst.split("/")[0])
@@ -107,6 +107,7 @@ def demo_bar():
         sh("am", "broadcast", "-a", "com.android.systemui.demo", "-e", "command", *cmd)
 
 sh("logcat", "-c")
+demo_bar()
 for locale, info in LANGS.items():
     lang = locale[:2]
     t = texts(lang)
