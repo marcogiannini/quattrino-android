@@ -418,6 +418,9 @@ class Book(private var snapshot: JSONObject, private val device: String, private
     private fun content(r: JSONObject) = r.keys().asSequence().filter { it != "updatedAt" }.sorted().joinToString("|") { "$it=${r.get(it)}" }
 
     /** Rimette la versione scartata di un conflitto. */
+    /** La voce com'è adesso, anche se cancellata (serve a confrontare i conflitti). */
+    fun record(name: String, id: String): JSONObject? = table(name).optJSONObject(id)
+
     fun restoreRecord(table: String, record: JSONObject) = put(table, JSONObject(record.toString()))
 
     /** "Sostituisci tutto": i dati diventano quelli del backup, ri-datati adesso come fa la web app. */

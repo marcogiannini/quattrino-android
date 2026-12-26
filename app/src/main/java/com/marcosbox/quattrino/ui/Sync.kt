@@ -229,20 +229,7 @@ private fun Connected(app: AppState) {
     }
     ErrorText(error)
 
-    if (sync.conflicts.isNotEmpty()) {
-        H3(app.t("sy.conflicts"))
-        Muted(app.t("sy.conflictsHelp"))
-        for (c in sync.conflicts.take(10)) {
-            Small(app.t("sy.t.${c.table}") + " · " + app.t(if (c.remoteWon) "sy.won.remote" else "sy.won.local"))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Btn(app.t("sy.restoreOther"), small = true) {
-                    app.edit { it.restoreRecord(c.table, c.loser) }
-                    sync.dismiss(c)
-                }
-                Btn(app.t("sy.ignore"), small = true) { sync.dismiss(c) }
-            }
-        }
-    }
+    ConflictList(app)
 
     confirm?.let { what ->
         Confirm(app, app.t(if (what == "reset") "sy.resetConfirm" else "sy.changeConfirm"), { confirm = null }) {

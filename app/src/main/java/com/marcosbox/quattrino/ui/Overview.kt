@@ -27,7 +27,7 @@ fun Overview(
     onEdit: (Tx) -> Unit,
     openBudget: () -> Unit,
     openTransactions: () -> Unit,
-    openSettings: (String) -> Unit,
+    openSettings: (String) -> Unit, openBill: () -> Unit,
 ) {
     val book = app.book ?: return
     val rev = app.rev
@@ -41,6 +41,8 @@ fun Overview(
         Muted(app.t("ov.balance"))
         BigAmount(app.money(tot.net))
     }
+
+    Btn(app.t("bill.open"), small = true, onClick = openBill)
 
     var snoozed by remember { mutableStateOf(false) }
     val now = System.currentTimeMillis()
@@ -151,7 +153,7 @@ fun Overview(
 
 /** Il saldo, grande e condensato: i decimali più piccoli. */
 @Composable
-private fun BigAmount(text: String) {
+internal fun BigAmount(text: String) {
     val cut = maxOf(text.lastIndexOf(','), text.lastIndexOf('.')).takeIf { it > 0 && it + 2 < text.length && text[it + 1].isDigit() && text[it + 2].isDigit() } ?: text.length
     val main = text.take(cut)
     val rest = text.drop(cut)

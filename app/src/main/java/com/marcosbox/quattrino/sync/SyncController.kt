@@ -347,5 +347,7 @@ class SyncController(private val context: Context, private val host: SyncHost) {
         saveConflicts((found.filter { "${it.table}/${it.id}/${it.key}" !in seen } + conflicts).take(50))
     }
 
+    fun dismissAll() = saveConflicts(emptyList())
+
     fun dismiss(c: Conflict) = saveConflicts(conflicts - c)
 }

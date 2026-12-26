@@ -1,4 +1,5 @@
 <resources>
     <string name="new_tx">Nuevo movimiento</string>
     <string name="widget_new">Nuevo gasto</string>
+    <string name="widget_split">Dividir la cuenta</string>
 </resources>

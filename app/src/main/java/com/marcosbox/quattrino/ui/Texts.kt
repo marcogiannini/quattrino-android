@@ -467,7 +467,7 @@ private fun it4(m: HashMap<String, String>) {
     m["toggle.on"] = "Attivo"
 }
 
-internal val IT: Map<String, String> = HashMap<String, String>().also { m -> it0(m); it1(m); it2(m); it3(m); it4(m) }
+internal val IT: Map<String, String> = HashMap<String, String>().also { m -> it0(m); it1(m); it2(m); it3(m); it4(m); billIt(m) }
 
 private fun en0(m: HashMap<String, String>) {
     m["about.title"] = "About"
@@ -934,4 +934,4 @@ private fun en4(m: HashMap<String, String>) {
     m["toggle.on"] = "On"
 }
 
-internal val EN: Map<String, String> = HashMap<String, String>().also { m -> en0(m); en1(m); en2(m); en3(m); en4(m) }
+internal val EN: Map<String, String> = HashMap<String, String>().also { m -> en0(m); en1(m); en2(m); en3(m); en4(m); billEn(m) }
