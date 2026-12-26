@@ -28,7 +28,7 @@ import java.time.YearMonth
 private val TABS = listOf("home" to "house", "tx" to "receipt-euro", "stats" to "chart-column", "budget" to "target", "settings" to "settings")
 
 /** `tx` nullo = nuovo movimento. */
-class EditorRequest(val tx: Tx?)
+class EditorRequest(val tx: Tx?, val draft: BillDraft? = null)
 
 @Composable
 fun App(app: AppState) {
@@ -46,6 +46,13 @@ fun App(app: AppState) {
         if (app.newRequested) {
             editor = EditorRequest(null)
             app.newRequested = false
+        }
+    }
+    var bill by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(app.splitRequested) {
+        if (app.splitRequested) {
+            bill = true
+            app.splitRequested = false
         }
     }
     LaunchedEffect(app.toast) {
@@ -93,6 +100,7 @@ fun App(app: AppState) {
                             app, month, { month = it }, { editor = EditorRequest(it) },
                             openBudget = { tab = "budget" }, openTransactions = { tab = "tx" },
                             openSettings = { focus = it; tab = "settings" },
+                            openBill = { bill = true },
                         )
                         "tx" -> Transactions(app, month, { month = it }) { editor = EditorRequest(it) }
                         "stats" -> Stats(app, month) { month = it }
@@ -132,7 +140,11 @@ fun App(app: AppState) {
             }
         }
     }
-    editor?.let { req -> TransactionSheet(app, req.tx) { editor = null } }
+    editor?.let { req -> TransactionSheet(app, req.tx, req.draft) { editor = null } }
+    if (bill) BillSheet(app, onClose = { bill = false }) { draft ->
+        bill = false
+        editor = EditorRequest(null, draft)
+    }
     if (app.tutorial && editor == null) Tutorial(app) { app.closeTutorial() }
 }
 

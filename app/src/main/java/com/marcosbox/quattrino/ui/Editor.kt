@@ -110,13 +110,13 @@ fun categoryOptions(book: Book, income: Boolean, current: String?): List<Categor
 }
 
 @Composable
-fun TransactionSheet(app: AppState, tx: Tx?, onClose: () -> Unit) {
+fun TransactionSheet(app: AppState, tx: Tx?, draft: BillDraft? = null, onClose: () -> Unit) {
     val book = app.book ?: return
     val previous = remember { book.transactions() }
     var income by remember { mutableStateOf(tx?.income ?: false) }
-    var amount by remember { mutableStateOf(tx?.let { centsToInput(it.cents) } ?: "") }
+    var amount by remember { mutableStateOf((tx?.cents ?: draft?.cents)?.let { centsToInput(it) } ?: "") }
     var date by remember { mutableStateOf(tx?.date ?: LocalDate.now()) }
-    var note by remember { mutableStateOf(tx?.note ?: "") }
+    var note by remember { mutableStateOf(tx?.note ?: draft?.note ?: "") }
     // Per un movimento nuovo si propongono l'ultimo metodo e l'ultimo conto usati.
     var payment by remember { mutableStateOf(if (tx != null) tx.payment else previous.firstOrNull()?.payment) }
     var accountId by remember {

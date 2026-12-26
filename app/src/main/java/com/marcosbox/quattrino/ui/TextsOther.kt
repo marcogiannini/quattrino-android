@@ -468,7 +468,7 @@ private fun fr4(m: HashMap<String, String>) {
     m["toggle.on"] = "Activé"
 }
 
-internal val FR: Map<String, String> = HashMap<String, String>().also { m -> fr0(m); fr1(m); fr2(m); fr3(m); fr4(m) }
+internal val FR: Map<String, String> = HashMap<String, String>().also { m -> fr0(m); fr1(m); fr2(m); fr3(m); fr4(m); billFr(m) }
 
 private fun es0(m: HashMap<String, String>) {
     m["about.title"] = "Acerca de"
@@ -936,7 +936,7 @@ private fun es4(m: HashMap<String, String>) {
     m["toggle.on"] = "Activado"
 }
 
-internal val ES: Map<String, String> = HashMap<String, String>().also { m -> es0(m); es1(m); es2(m); es3(m); es4(m) }
+internal val ES: Map<String, String> = HashMap<String, String>().also { m -> es0(m); es1(m); es2(m); es3(m); es4(m); billEs(m) }
 
 private fun de0(m: HashMap<String, String>) {
     m["about.title"] = "Über die App"
@@ -1404,4 +1404,4 @@ private fun de4(m: HashMap<String, String>) {
     m["toggle.on"] = "An"
 }
 
-internal val DE: Map<String, String> = HashMap<String, String>().also { m -> de0(m); de1(m); de2(m); de3(m); de4(m) }
+internal val DE: Map<String, String> = HashMap<String, String>().also { m -> de0(m); de1(m); de2(m); de3(m); de4(m); billDe(m) }

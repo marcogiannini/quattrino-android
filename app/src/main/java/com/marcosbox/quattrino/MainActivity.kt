@@ -22,6 +22,7 @@ import com.marcosbox.quattrino.ui.AppState
 import com.marcosbox.quattrino.ui.QuattrinoTheme
 
 private const val ACTION_NEW = "com.marcosbox.quattrino.NEW"
+private const val ACTION_SPLIT = "com.marcosbox.quattrino.SPLIT"
 private const val AUTO_LOCK_MS = 5 * 60 * 1000L
 /** Il tempo di scegliere una foto o un file senza doversi far riconoscere di nuovo. */
 private const val GUARD_GRACE_MS = 60 * 1000L
@@ -79,6 +80,7 @@ class MainActivity : FragmentActivity() {
     /** La scorciatoia sull'icona apre subito un nuovo movimento. */
     private fun handle(intent: Intent?) {
         if (intent?.action == ACTION_NEW) app.newRequested = true
+        if (intent?.action == ACTION_SPLIT) app.splitRequested = true
     }
 
     override fun onStart() {

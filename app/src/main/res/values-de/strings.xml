@@ -1,4 +1,5 @@
 <resources>
     <string name="new_tx">Neue Buchung</string>
     <string name="widget_new">Neue Ausgabe</string>
+    <string name="widget_split">Rechnung teilen</string>
 </resources>

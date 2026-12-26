@@ -15,13 +15,14 @@ La sincronizzazione con Google Drive è presente ma non ancora aperta a tutti; q
 
 *Quattrino for Android is currently in closed testing on Google Play: write to info@marcosbox.com to join.*
 
-## Versione 0.6.0
+## Versione 0.7.0
 
 Stesse funzioni e stesso aspetto della web app:
 
 - Panoramica, movimenti, statistiche, budget e impostazioni
 - Inserimento rapido, spese ricorrenti, scadenze dei prossimi 30 giorni
 - Categoria suggerita dalla nota, spese divise su più categorie
+- Dividi il conto: quota a testa con mancia o comitiva con chi ha pagato cosa, con pulsante sulla schermata Home.
 - Blocco con impronta o volto, widget "Nuova spesa", notifiche delle scadenze (blocco e notifiche sono facoltativi)
 - Conti e giroconti, obiettivi di risparmio, foto dello scontrino
 - Blocco dei dati con passphrase, tema scuro, chiaro o automatico, italiano, inglese, francese, spagnolo e tedesco

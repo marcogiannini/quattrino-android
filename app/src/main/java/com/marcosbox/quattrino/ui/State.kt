@@ -35,6 +35,8 @@ class AppState(val storage: Storage, private val context: android.content.Contex
         private set
     /** Richiesta della scorciatoia "Nuovo movimento". */
     var newRequested by mutableStateOf(false)
+    /** Richiesta del tasto o della scorciatoia "Dividi il conto". */
+    var splitRequested by mutableStateOf(false)
 
     init { if (!locked) open(storage.load()) }
 
