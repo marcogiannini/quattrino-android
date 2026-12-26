@@ -14,6 +14,7 @@ data class Tx(
     val accountId: String? = null,
     val receiptId: String? = null,
     val recurringId: String? = null,
+    val personId: String? = null,
 )
 
 /** Ciò che l'utente scrive in un movimento. */
@@ -26,6 +27,7 @@ data class TxInput(
     val payment: String? = null,
     val accountId: String? = null,
     val receiptId: String? = null,
+    val personId: String? = null,
 )
 
 data class Category(
@@ -58,7 +60,14 @@ data class Rule(
     val end: LocalDate?,
     val payment: String? = null,
     val accountId: String? = null,
+    val personId: String? = null,
 )
+
+/** Persona della famiglia: un'etichetta sui movimenti, non un account. */
+data class Person(val id: String, val name: String, val color: String)
+
+/** Persona speciale per le spese comuni: esiste sempre, non è un record. */
+const val SHARED_PERSON = "shared"
 
 /** categoryId nullo = tutte le uscite del mese. */
 data class Budget(val categoryId: String?, val cents: Long)

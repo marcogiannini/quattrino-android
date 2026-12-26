@@ -20,7 +20,7 @@ fun parseRemoteDocument(text: String): JSONObject = try {
 /** Errore da mostrare all'utente: `code` diventa un messaggio nella sua lingua. */
 class BookException(val code: String) : Exception(code)
 
-internal val TABLES = listOf("transactions", "categories", "budgets", "recurring", "accounts", "transfers", "goals")
+internal val TABLES = listOf("transactions", "categories", "budgets", "recurring", "accounts", "transfers", "goals", "people")
 private val ID = Regex("[A-Za-z0-9_-]{1,100}")
 private val HLC = Regex("(\\d{13})-(\\d{5})-[A-Za-z0-9]+")
 private val COLOR = Regex("#[0-9a-fA-F]{6}")
@@ -29,14 +29,14 @@ private val CATEGORY_COLORS = listOf("#2f9e44", "#1c7ed6", "#e8590c", "#e03131",
 private fun JSONObject.text(key: String): String? = if (has(key) && !isNull(key)) getString(key).ifEmpty { null } else null
 
 /**
- * Il registro: lo stesso formato dati (schema 4) della web app, tenuto come JSON.
+ * Il registro: lo stesso formato dati (schema 5) della web app, tenuto come JSON.
  * Le modifiche seguono le regole della web app, così i backup si uniscono senza doppioni.
  */
 class Book(private var snapshot: JSONObject, private val device: String, private val now: () -> Long = System::currentTimeMillis) {
 
     companion object {
         fun empty(device: String, now: () -> Long = System::currentTimeMillis): Book {
-            val s = JSONObject().put("schema", 4)
+            val s = JSONObject().put("schema", 5)
             TABLES.forEach { s.put(it, JSONObject()) }
             s.put("settings", JSONObject().put("currency", "EUR").put("locale", "it-IT").put("updatedAt", SEED_HLC))
             return Book(s, device, now).also { it.seed() }
@@ -133,7 +133,7 @@ class Book(private var snapshot: JSONObject, private val device: String, private
         Tx(
             it.getString("id"), it.getString("type") == "income", it.getLong("amountCents"), it.getString("categoryId"),
             LocalDate.parse(it.getString("date")), it.optString("note"), it.text("payment"), it.getString("createdAt"),
-            it.text("accountId"), it.text("receiptId"), it.text("recurringId"),
+            it.text("accountId"), it.text("receiptId"), it.text("recurringId"), it.text("personId"),
         )
     }.sortedWith(compareByDescending<Tx> { it.date }.thenByDescending { it.createdAt })
 
@@ -153,6 +153,7 @@ class Book(private var snapshot: JSONObject, private val device: String, private
         r.put("type", if (x.income) "income" else "expense").put("amountCents", x.cents).put("categoryId", x.categoryId)
             .put("date", x.date.toString()).put("note", note)
             .optional("payment", x.payment).optional("accountId", x.accountId).optional("receiptId", x.receiptId)
+            .optional("personId", x.personId)
         val stamp = stamp()
         if (!r.has("createdAt")) r.put("createdAt", stamp)
         table("transactions").put(key, r.put("updatedAt", stamp))
@@ -276,13 +277,42 @@ class Book(private var snapshot: JSONObject, private val device: String, private
 
     fun deleteGoal(id: String) = drop("goals", id)
 
+    // ------------------------------------------------------------------ persone
+
+    fun people(): List<Person> = records("people").map { Person(it.getString("id"), it.getString("name"), it.getString("color")) }.sortedBy { it.name.lowercase() }
+
+    /** Persone a cui può essere assegnato un movimento, compresa quella comune. */
+    fun personIds(): Set<String> = people().map { it.id }.toSet() + SHARED_PERSON
+
+    fun savePerson(id: String?, rawName: String): String {
+        val name = cleanName(rawName)
+        if (people().any { it.id != id && it.name.equals(name, ignoreCase = true) }) throw BookException("person-taken")
+        val old = id?.let { active("people", it) ?: throw BookException("not-found") }
+        val key = id ?: "per-${UUID.randomUUID()}"
+        val color = old?.getString("color") ?: CATEGORY_COLORS[table("people").length() % CATEGORY_COLORS.size]
+        put("people", JSONObject().put("id", key).put("name", name).put("color", color))
+        return key
+    }
+
+    /** I movimenti restano, senza più una persona. */
+    fun deletePerson(id: String) = drop("people", id)
+
+    /** Assegna in un colpo solo i movimenti senza persona (o di una persona eliminata). Restituisce quanti ne ha cambiati. */
+    fun assignUnassigned(personId: String): Int {
+        val known = personIds()
+        if (personId !in known) throw BookException("not-found")
+        val list = records("transactions").filter { it.text("personId") !in known }
+        list.forEach { put("transactions", it.put("personId", personId)) }
+        return list.size
+    }
+
     // --------------------------------------------------------------- ricorrenze
 
     fun rules(): List<Rule> = records("recurring").map {
         Rule(
             it.getString("id"), it.getString("type") == "income", it.getLong("amountCents"), it.getString("categoryId"), it.optString("note"),
             it.getString("frequency"), LocalDate.parse(it.getString("startDate")), it.text("endDate")?.let(LocalDate::parse),
-            it.text("payment"), it.text("accountId"),
+            it.text("payment"), it.text("accountId"), it.text("personId"),
         )
     }.sortedWith(compareBy({ it.start }, { it.id }))
 
@@ -301,7 +331,7 @@ class Book(private var snapshot: JSONObject, private val device: String, private
             .put("frequency", x.frequency).put("startDate", start.toString())
         r.put("amountCents", x.cents).put("categoryId", x.categoryId).put("note", cleanNote(x.note))
             .put("endDate", x.end?.toString() ?: JSONObject.NULL)
-            .optional("payment", x.payment).optional("accountId", x.accountId)
+            .optional("payment", x.payment).optional("accountId", x.accountId).optional("personId", x.personId)
         put("recurring", r)
     }
 
@@ -325,6 +355,7 @@ class Book(private var snapshot: JSONObject, private val device: String, private
                     .put("categoryId", rule.categoryId).put("date", date.toString()).put("note", rule.note)
                     .put("createdAt", stamp).put("updatedAt", stamp).put("recurringId", rule.id)
                     .optional("payment", rule.payment).optional("accountId", rule.accountId?.takeIf { it in accounts })
+                    .optional("personId", rule.personId)
                 txs.put(id, r)
                 added++
             }
@@ -334,6 +365,18 @@ class Book(private var snapshot: JSONObject, private val device: String, private
 
     // ------------------------------------------------------------------- backup
 
+    /**
+     * Ciò che esce dal telefono (sincronizzazione e backup). Finché nessuno usa le persone resta lo schema 4,
+     * così i dispositivi non ancora aggiornati continuano a leggerlo.
+     */
+    private fun outgoing(s: JSONObject): JSONObject {
+        fun tagged(name: String) = s.getJSONObject(name).let { t -> t.keys().asSequence().any { t.getJSONObject(it).has("personId") } }
+        if (s.getJSONObject("people").length() > 0 || tagged("transactions") || tagged("recurring")) return s
+        val out = JSONObject()
+        for (key in s.keys()) if (key != "people") out.put(key, s.get(key))
+        return out.put("schema", 4)
+    }
+
     /** Backup leggibile anche dalla web app (in chiaro: l'eventuale cifratura è a parte). */
     fun exportBackup(): String {
         val clean = JSONObject(snapshot.toString())
@@ -342,7 +385,7 @@ class Book(private var snapshot: JSONObject, private val device: String, private
             t.keys().asSequence().toList().filter { t.getJSONObject(it).optBoolean("deleted") }.forEach { t.remove(it) }
         }
         return JSONObject().put("app", "quattrino").put("format", 1)
-            .put("exportedAt", Instant.ofEpochMilli(now()).toString()).put("snapshot", clean).toString()
+            .put("exportedAt", Instant.ofEpochMilli(now()).toString()).put("snapshot", outgoing(clean)).toString()
     }
 
     /** Unisce un backup: per ogni voce vince la modifica più recente. Restituisce le voci aggiunte o aggiornate. */
@@ -371,7 +414,7 @@ class Book(private var snapshot: JSONObject, private val device: String, private
     // ----------------------------------------------------------- sincronizzazione
 
     /** Tutti i dati, anche le cancellazioni: è il contenuto del file di questo dispositivo. */
-    fun syncDocument(): String = JSONObject().put("v", 1).put("snapshot", snapshot).toString()
+    fun syncDocument(): String = JSONObject().put("v", 1).put("snapshot", outgoing(snapshot)).toString()
 
     /** L'istante attuale del registro: le modifiche successive sono "dopo l'ultima sincronizzazione". */
     fun currentStamp(): String = stamp()
@@ -396,7 +439,14 @@ class Book(private var snapshot: JSONObject, private val device: String, private
                 }
                 val a = mine.getString("updatedAt")
                 val b = theirs.getString("updatedAt")
-                if (a == b) continue
+                if (a == b) {
+                    // Stessa occorrenza di una ricorrenza creata anche da una versione che non conosce le persone: si tiene l'etichetta.
+                    if (!mine.has("personId") && theirs.has("personId")) {
+                        to.put(id, theirs)
+                        changed = true
+                    }
+                    continue
+                }
                 val remoteWins = b > a
                 if (a > lastSync && b > lastSync && content(mine) != content(theirs)) {
                     conflicts += Conflict(name, id, JSONObject((if (remoteWins) mine else theirs).toString()), remoteWins, "$a/$b")
@@ -453,7 +503,7 @@ private fun validate(s: JSONObject): JSONObject {
     fun short(r: JSONObject, key: String, max: Int) = check(r.getString(key).length <= max)
 
     val schema = s.optInt("schema")
-    if (schema > 4) throw BookException("backup-newer")
+    if (schema > 5) throw BookException("backup-newer")
     check(schema >= 1)
     TABLES.forEach { if (!s.has(it)) s.put(it, JSONObject()) }
     for (name in TABLES) {
@@ -462,7 +512,7 @@ private fun validate(s: JSONObject): JSONObject {
             val r = t.getJSONObject(id)
             check(ID.matches(id) && r.getString("id") == id && HLC.matches(r.getString("updatedAt")))
             if (r.optBoolean("deleted")) continue
-            for (ref in listOf("accountId", "receiptId", "recurringId")) if (r.has(ref)) check(ID.matches(r.getString(ref)))
+            for (ref in listOf("accountId", "receiptId", "recurringId", "personId")) if (r.has(ref)) check(ID.matches(r.getString(ref)))
             if (r.has("note")) short(r, "note", 500)
             when (name) {
                 "transactions", "recurring" -> {
@@ -486,6 +536,7 @@ private fun validate(s: JSONObject): JSONObject {
                     short(r, "icon", 16)
                     r.getBoolean("archived"); r.getBoolean("builtin")
                 }
+                "people" -> { short(r, "name", 60); check(COLOR.matches(r.getString("color"))) }
                 "budgets" -> integer(r, "amountCents", 1..MAX_CENTS)
                 "accounts" -> { short(r, "name", 60); integer(r, "openingCents", -MAX_CENTS..MAX_CENTS); day(r.getString("since")) }
                 "transfers" -> { short(r, "fromId", 100); short(r, "toId", 100); integer(r, "amountCents", 1..MAX_CENTS); day(r.getString("date")) }
@@ -501,5 +552,5 @@ private fun validate(s: JSONObject): JSONObject {
     val settings = s.getJSONObject("settings")
     check(Regex("[A-Z]{3}").matches(settings.getString("currency")) && HLC.matches(settings.getString("updatedAt")))
     check(runCatching { java.util.Currency.getInstance(settings.getString("currency")) }.isSuccess)
-    return s.put("schema", 4)
+    return s.put("schema", 5)
 }

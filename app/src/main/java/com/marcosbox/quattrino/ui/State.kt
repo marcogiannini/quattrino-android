@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import com.marcosbox.quattrino.data.Book
 import com.marcosbox.quattrino.data.BookException
 import com.marcosbox.quattrino.data.Category
+import com.marcosbox.quattrino.data.SHARED_PERSON
 import com.marcosbox.quattrino.data.Storage
 import com.marcosbox.quattrino.data.formatCents
 import com.marcosbox.quattrino.notify.DueAlerts
@@ -118,10 +119,43 @@ class AppState(val storage: Storage, private val context: android.content.Contex
     /** Al primo avvio, finché non ci sono movimenti. */
     var tutorial by mutableStateOf(!storage.isLocked() && !storage.prefs.getBoolean("tutorial", false) && book?.transactions().isNullOrEmpty())
 
+    /** La scheda sulle persone, una volta sola, per chi usava già l'app. */
+    var news by mutableStateOf(!storage.prefs.getBoolean("newsPeople", false))
+        private set
+
     fun closeTutorial() {
         tutorial = false
         storage.prefs.edit().putBoolean("tutorial", true).apply()
+        closeNews()
     }
+
+    fun closeNews() {
+        news = false
+        storage.prefs.edit().putBoolean("newsPeople", true).apply()
+    }
+
+    // --------------------------------------------------------------------- persone
+
+    private var meId by mutableStateOf(storage.prefs.getString("me", null))
+
+    /** Chi usa questo telefono: resta solo qui, non si sincronizza. */
+    val me: String? get() { rev; return meId?.takeIf { id -> book?.people().orEmpty().any { it.id == id } } }
+
+    fun chooseMe(id: String?) {
+        meId = id
+        storage.prefs.edit().putString("me", id).apply()
+    }
+
+    val hasPeople: Boolean get() { rev; return book?.people().orEmpty().isNotEmpty() }
+
+    /** Vuoto se il movimento non ha una persona (o è stata eliminata). */
+    fun personName(id: String?): String {
+        val people = book?.people().orEmpty()
+        return if (id == null || people.isEmpty()) "" else if (id == SHARED_PERSON) t("pe.shared") else people.firstOrNull { it.id == id }?.name ?: ""
+    }
+
+    /** Prima le persone, poi quella comune. */
+    fun personOptions(): List<Pair<String, String>> = book?.people().orEmpty().map { it.id to it.name } + (SHARED_PERSON to t("pe.shared"))
 
     fun chooseTheme(value: String) {
         theme = value
@@ -178,6 +212,7 @@ class AppState(val storage: Storage, private val context: android.content.Contex
             "not-found" -> tr("La voce non esiste più.", "This item no longer exists.")
             "note" -> t("im.e.note-too-long")
             "name" -> tr("Il nome deve avere da 1 a 40 caratteri.", "The name must be 1 to 40 characters long.")
+            "person-taken" -> t("pe.taken")
             "name-taken" -> tr("Esiste già una categoria con questo nome.", "A category with this name already exists.")
             "end-before-start" -> tr("La data di fine non può precedere quella di inizio.", "The end date can’t be before the start date.")
             "frequency" -> tr("Frequenza non valida.", "Invalid frequency.")

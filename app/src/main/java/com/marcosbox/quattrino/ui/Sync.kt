@@ -66,6 +66,7 @@ private fun Connect(app: AppState) {
     var needCode by remember { mutableStateOf(false) }
     var key by remember { mutableStateOf("") }
     var phrase by remember { mutableStateOf("") }
+    var phrase2 by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
 
@@ -92,8 +93,9 @@ private fun Connect(app: AppState) {
 
     var account by rememberSaveable { mutableStateOf("") }
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        if (GoogleDrive.tokenFromConsent(context, result.data) != null) app.sync.connectDrive(phrase, account)
-        else error = app.tr("Accesso a Google non concesso.", "Google access not granted.")
+        val reason = GoogleDrive.consentError(context, result.resultCode, result.data)
+        if (reason == null) app.sync.connectDrive(phrase, account)
+        else error = app.tr("Accesso a Google non concesso.", "Google access not granted.") + " ($reason)"
     }
     val chooser = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         account = GoogleDrive.chosenAccount(result.data)
@@ -141,9 +143,11 @@ private fun Connect(app: AppState) {
             false -> {
                 Field(app.t("sy.accessKey"), key, { key = it }, password = true)
                 Field(app.t("sy.passphrase"), phrase, { phrase = it }, password = true)
+                Field(app.t("sec.pass2"), phrase2, { phrase2 = it }, password = true)
                 Btn(app.t("sy.connectServer"), primary = true) {
                     if (key.trim().length < 32) error = app.t("sy.needKey")
                     else if (phrase.length < 8) error = app.t("sy.passShort")
+                    else if (phrase != phrase2) error = app.t("sec.mismatch")
                     else app.sync.connectKey(url, key, phrase)
                 }
             }
@@ -154,8 +158,10 @@ private fun Connect(app: AppState) {
             "Data is encrypted with your passphrase and stored in the app’s hidden folder on your Google Drive. If you lose the passphrase it can’t be recovered.",
         ))
         Field(app.t("sy.passphrase"), phrase, { phrase = it }, password = true)
+        Field(app.t("sec.pass2"), phrase2, { phrase2 = it }, password = true)
         Btn(app.tr("Scegli l’account Google", "Choose Google account"), primary = true, enabled = !busy) {
             if (phrase.length < 8) error = app.t("sy.passShort")
+            else if (phrase != phrase2) error = app.t("sec.mismatch")
             else chooser.launch(GoogleDrive.chooseAccount())
         }
     }
@@ -174,7 +180,9 @@ private fun Connected(app: AppState) {
     var error by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf<String?>(null) }
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        if (GoogleDrive.tokenFromConsent(context, result.data) != null) sync.schedule(0)
+        val reason = GoogleDrive.consentError(context, result.resultCode, result.data)
+        if (reason == null) sync.schedule(0)
+        else error = app.tr("Accesso a Google non concesso.", "Google access not granted.") + " ($reason)"
     }
 
     Small(if (sync.provider == "drive") app.t("sy.p.google") + " · " + sync.account else sync.url)

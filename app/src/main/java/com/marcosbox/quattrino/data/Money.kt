@@ -6,8 +6,16 @@ import java.util.Locale
 
 const val MAX_CENTS = 99_999_999_999L
 
-/** Stesse regole della web app: "12", "12,5", "1.234,56", "1.234" (= milleduecentotrentaquattro). */
+/** Importo digitato a mano (come nella web app): virgola e punto solo per i decimali, niente migliaia. */
 fun parseCents(input: String): Long? {
+    val s = input.filterNot { it.isWhitespace() || it in "€$£" }
+    val (whole, dec) = Regex("(\\d{1,12})(?:[.,](\\d{0,2}))?").matchEntire(s)?.destructured ?: return null
+    val cents = whole.toLong() * 100 + dec.padEnd(2, '0').toLong()
+    return cents.takeIf { it in 1..MAX_CENTS }
+}
+
+/** Importo letto da un file, dove le migliaia possono esserci: "1.234,56", "1.234" (= milleduecentotrentaquattro). */
+fun parseFileCents(input: String): Long? {
     val s = input.filterNot { it.isWhitespace() || it in "€$£" }
     if (!Regex("\\d[\\d.,]*").matches(s)) return null
     val comma = s.lastIndexOf(',')

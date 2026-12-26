@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.Intent
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Scope
 import com.google.android.gms.tasks.Tasks
 import java.util.concurrent.TimeUnit
@@ -37,6 +39,13 @@ object GoogleDrive {
 
     fun token(context: Context, account: String): String = authorize(context, account).token ?: throw SyncError("auth", "Serve di nuovo il consenso di Google.")
 
-    fun tokenFromConsent(context: Context, data: Intent?): String? =
-        runCatching { Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(data).accessToken }.getOrNull()
+    /** Null se il consenso è riuscito, altrimenti il codice di Google da mostrare con l'errore. */
+    fun consentError(context: Context, resultCode: Int, data: Intent?): String? = try {
+        val token = Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(data).accessToken
+        if (token != null) null else "NO_TOKEN/$resultCode"
+    } catch (e: ApiException) {
+        "${e.statusCode} ${CommonStatusCodes.getStatusCodeString(e.statusCode)}/$resultCode"
+    } catch (e: Exception) {
+        "${e.javaClass.simpleName}/$resultCode"
+    }
 }

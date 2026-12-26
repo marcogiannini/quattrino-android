@@ -115,38 +115,43 @@ def type_in(label, value):
 def swipe():
     sh("input", "swipe", "540", "1600", "540", "500", "500"); time.sleep(2)
 
-try:
-    install_data(demo("it-IT", LANGS["it-IT"]))
-    start()
-    shot("conto/0-panoramica")
-    tap(t["bill.open"]); time.sleep(1)
-    type_in(t["bill.total"].replace("{currency}", "EUR"), "100"); tap("+"); shot("conto/1-veloce")
-    tap(t["bill.record"]); time.sleep(2); shot("conto/2-registra")
-    sh("am", "force-stop", PKG)
-    start("-a", PKG + ".SPLIT")
-    tap(t["bill.group"]); shot("conto/3-comitiva")
-    tap("+ " + t["bill.addExpense"]); swipe(); type_in(t["bill.amount"], "90"); swipe(); shot("conto/4-risultato")
-    
-    c = '[{"table":"transactions","id":"tx1","remoteWon":false,"key":"a/b","loser":{"id":"tx1","type":"expense","amountCents":8100,"categoryId":"cat-alimentari","date":"%s","note":"Spesa","updatedAt":"1790000000000-00000-demo0002"}}]' % TODAY.isoformat()
-    install_data(demo("it-IT", LANGS["it-IT"]))
-    open("sync.xml", "w").write('<?xml version="1.0" encoding="utf-8" standalone="yes" ?><map><string name="provider">server</string><string name="conflicts">' + c.replace('"', "&quot;") + '</string></map>')
-    subprocess.run(["adb", "push", "sync.xml", "/data/local/tmp/sync.xml"], check=True, capture_output=True)
-    sh("run-as", PKG, "cp", "/data/local/tmp/sync.xml", "shared_prefs/sync.xml")
-    start()
-    tap(t["nav.settings"])
-    for i in range(25):
-        pass
-        if any(x.get("text") == t["sy.ignoreAll"] for x in nodes()):
-            swipe(); shot("conto/6-conflitti"); break
+t.update(dict(re.findall(r'm\["([^"]+)"\] = "((?:[^"\\]|\\.)*)"', open("app/src/main/java/com/marcosbox/quattrino/ui/TextsPeople.kt", encoding="utf-8").read().split("fun peopleEn")[0])))
+def until(label):
+    for _ in range(25):
+        if any(x.get("text") == label for x in nodes()): return
         swipe()
-    widgets = sh("dumpsys", "appwidget")
+    raise SystemExit(f"non trovo scorrendo «{label}»")
+try:
+    # Primo avvio: tutorial completo.
+    sh("pm", "clear", PKG); start()
+    seen = {x.get("text") for x in nodes()}
+    w = t if t["tut.next"] in seen else texts("en")
+    for _ in range(3): tap(w["tut.next"])
+    shot("persone/1-tutorial")
+    # Chi aveva già l'app: solo la novità.
+    install_data(demo("it-IT", LANGS["it-IT"])); start(); shot("persone/2-novita")
+    tap(t["tut.openPeople"]); time.sleep(1); shot("persone/3-persone")
+    tap(t["pe.add"]); time.sleep(1); type_in(t["pe.name"], "Marco"); shot("persone/4-nuova"); tap(t["common.save"])
+    time.sleep(1); shot("persone/5-aggiunta")
+    tap(t["pe.meNone"]); shot("persone/6-menu"); tap("Marco"); time.sleep(1)
+    until(t["pe.assign"]); shot("persone/7-assegna")
+    sh("am", "force-stop", PKG); start()
+    assert not any(x.get("text") == t["tut.openPeople"] for x in nodes()), "la novità ricompare"
+    tap(t["app.add"]); time.sleep(1); swipe(); shot("persone/8-movimento")
+    # Dati con persone.
+    d = demo("it-IT", LANGS["it-IT"]); d["schema"] = 5
+    d["people"] = {k: dict(id=k, name=n, color=c, updatedAt="1790000000001-00000-demo0001") for k, n, c in [("per-a", "Marco", "#2f9e44"), ("per-b", "Anna", "#1c7ed6")]}
+    for i, x in enumerate(d["transactions"].values()):
+        who = ["per-a", "per-b", "shared", None][i % 4]
+        if who: x["personId"] = who
+    install_data(d, '<boolean name="newsPeople" value="true" />'); start()
+    tap(t["nav.tx"]); shot("persone/9-movimenti")
+    tap(t["pe.all"]); tap("Anna"); shot("persone/10-filtro")
+    tap(t["nav.stats"]); until(t["pe.stats"]); swipe(); shot("persone/11-statistiche")
     crash = subprocess.run(["adb", "logcat", "-d", "-b", "crash"], capture_output=True, text=True).stdout
-    os.makedirs(OUT + "/conto", exist_ok=True)
-    with open(f"{OUT}/conto/esito.txt", "w") as f:
-        f.write("widget: %s %s\n" % ("SplitWidget" in widgets, "NewExpenseWidget" in widgets))
-        f.write("crash:\n" + crash[-6000:])
+    with open(f"{OUT}/persone/esito.txt", "w") as f: f.write("fine\ncrash:\n" + crash[-6000:])
 except BaseException as e:
-    shot("conto/errore")
-    with open(OUT + "/conto/errore.txt", "w") as f:
-        f.write(repr(e) + "\n" + repr([(x.get("text"), x.get("content-desc"), x.get("bounds")) for x in nodes() if x.get("text") or x.get("content-desc")]))
-        f.write("\n" + subprocess.run(["adb", "logcat", "-d", "-b", "crash"], capture_output=True, text=True).stdout[-5000:])
+    shot("persone/errore")
+    with open(OUT + "/persone/errore.txt", "w") as f:
+        f.write(repr(e) + "\n" + "\n".join(x.get("text") or "" for x in nodes()))
+        f.write(subprocess.run(["adb", "logcat", "-d", "-b", "crash"], capture_output=True, text=True).stdout[-6000:])

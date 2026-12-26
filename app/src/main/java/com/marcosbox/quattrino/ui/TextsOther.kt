@@ -174,7 +174,7 @@ private fun fr1(m: HashMap<String, String>) {
     m["sheet.archived"] = " (archivée)"
     m["sheet.date"] = "Date"
     m["sheet.note"] = "Note (facultative)"
-    m["sheet.amountInvalid"] = "Saisissez un montant supérieur à zéro, par exemple 12,50."
+    m["sheet.amountInvalid"] = "Saisissez un montant supérieur à zéro, par exemple 1234,50 (sans séparateur de milliers)."
     m["sheet.saveError"] = "Erreur inattendue lors de l’enregistrement."
     m["sheet.fromRecurring"] = "Créée par une dépense récurrente. La modification ne concerne que cette opération."
     m["st.title"] = "Statistiques"
@@ -468,7 +468,7 @@ private fun fr4(m: HashMap<String, String>) {
     m["toggle.on"] = "Activé"
 }
 
-internal val FR: Map<String, String> = HashMap<String, String>().also { m -> fr0(m); fr1(m); fr2(m); fr3(m); fr4(m); billFr(m) }
+internal val FR: Map<String, String> = HashMap<String, String>().also { m -> fr0(m); fr1(m); fr2(m); fr3(m); fr4(m); billFr(m); peopleFr(m) }
 
 private fun es0(m: HashMap<String, String>) {
     m["about.title"] = "Acerca de"
@@ -642,7 +642,7 @@ private fun es1(m: HashMap<String, String>) {
     m["sheet.archived"] = " (archivada)"
     m["sheet.date"] = "Fecha"
     m["sheet.note"] = "Nota (opcional)"
-    m["sheet.amountInvalid"] = "Introduce un importe mayor que cero, por ejemplo 12,50."
+    m["sheet.amountInvalid"] = "Introduce un importe mayor que cero, por ejemplo 1234,50 (sin separador de miles)."
     m["sheet.saveError"] = "Error inesperado al guardar."
     m["sheet.fromRecurring"] = "Creado por un gasto periódico. Los cambios solo afectan a este movimiento."
     m["st.title"] = "Estadísticas"
@@ -936,7 +936,7 @@ private fun es4(m: HashMap<String, String>) {
     m["toggle.on"] = "Activado"
 }
 
-internal val ES: Map<String, String> = HashMap<String, String>().also { m -> es0(m); es1(m); es2(m); es3(m); es4(m); billEs(m) }
+internal val ES: Map<String, String> = HashMap<String, String>().also { m -> es0(m); es1(m); es2(m); es3(m); es4(m); billEs(m); peopleEs(m) }
 
 private fun de0(m: HashMap<String, String>) {
     m["about.title"] = "Über die App"
@@ -1110,7 +1110,7 @@ private fun de1(m: HashMap<String, String>) {
     m["sheet.archived"] = " (archiviert)"
     m["sheet.date"] = "Datum"
     m["sheet.note"] = "Notiz (optional)"
-    m["sheet.amountInvalid"] = "Gib einen Betrag größer als null ein, zum Beispiel 12,50."
+    m["sheet.amountInvalid"] = "Gib einen Betrag größer als null ein, zum Beispiel 1234,50 (ohne Tausendertrennzeichen)."
     m["sheet.saveError"] = "Unerwarteter Fehler beim Speichern."
     m["sheet.fromRecurring"] = "Durch eine Dauerbuchung erstellt. Änderungen gelten nur für diese Buchung."
     m["st.title"] = "Statistik"
@@ -1404,4 +1404,4 @@ private fun de4(m: HashMap<String, String>) {
     m["toggle.on"] = "An"
 }
 
-internal val DE: Map<String, String> = HashMap<String, String>().also { m -> de0(m); de1(m); de2(m); de3(m); de4(m); billDe(m) }
+internal val DE: Map<String, String> = HashMap<String, String>().also { m -> de0(m); de1(m); de2(m); de3(m); de4(m); billDe(m); peopleDe(m) }

@@ -24,8 +24,12 @@ class BookTest {
 
     @Test fun amounts() {
         assertEquals(1250L, parseCents("12,5"))
-        assertEquals(123456L, parseCents("1.234,56"))
-        assertEquals(123400L, parseCents("1.234"))
+        assertEquals(123456L, parseCents("1234,56"))
+        assertEquals(1250L, parseCents("12.50"))
+        assertNull(parseCents("1.234,56"))
+        assertEquals(123456L, parseFileCents("1.234,56"))
+        assertNull(parseCents("1.234"))
+        assertEquals(123400L, parseFileCents("1.234"))
         assertNull(parseCents("0"))
         assertNull(parseCents("abc"))
         assertNull(parseCents("1,234"))

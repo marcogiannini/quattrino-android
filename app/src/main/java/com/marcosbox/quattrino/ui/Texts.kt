@@ -173,7 +173,7 @@ private fun it1(m: HashMap<String, String>) {
     m["sheet.archived"] = " (archiviata)"
     m["sheet.date"] = "Data"
     m["sheet.note"] = "Nota (facoltativa)"
-    m["sheet.amountInvalid"] = "Inserisci un importo valido maggiore di zero, ad esempio 12,50."
+    m["sheet.amountInvalid"] = "Inserisci un importo valido maggiore di zero, ad esempio 1234,50 (senza separatore delle migliaia)."
     m["sheet.saveError"] = "Errore imprevisto nel salvataggio."
     m["sheet.fromRecurring"] = "Generato da una spesa ricorrente. Le modifiche valgono solo per questo movimento."
     m["st.title"] = "Statistiche"
@@ -467,7 +467,7 @@ private fun it4(m: HashMap<String, String>) {
     m["toggle.on"] = "Attivo"
 }
 
-internal val IT: Map<String, String> = HashMap<String, String>().also { m -> it0(m); it1(m); it2(m); it3(m); it4(m); billIt(m) }
+internal val IT: Map<String, String> = HashMap<String, String>().also { m -> it0(m); it1(m); it2(m); it3(m); it4(m); billIt(m); peopleIt(m) }
 
 private fun en0(m: HashMap<String, String>) {
     m["about.title"] = "About"
@@ -640,7 +640,7 @@ private fun en1(m: HashMap<String, String>) {
     m["sheet.archived"] = " (archived)"
     m["sheet.date"] = "Date"
     m["sheet.note"] = "Note (optional)"
-    m["sheet.amountInvalid"] = "Enter a valid amount greater than zero, for example 12.50."
+    m["sheet.amountInvalid"] = "Enter a valid amount greater than zero, for example 1234.50 (no thousands separator)."
     m["sheet.saveError"] = "Unexpected error while saving."
     m["sheet.fromRecurring"] = "Created by a recurring expense. Changes apply to this transaction only."
     m["st.title"] = "Statistics"
@@ -934,4 +934,4 @@ private fun en4(m: HashMap<String, String>) {
     m["toggle.on"] = "On"
 }
 
-internal val EN: Map<String, String> = HashMap<String, String>().also { m -> en0(m); en1(m); en2(m); en3(m); en4(m); billEn(m) }
+internal val EN: Map<String, String> = HashMap<String, String>().also { m -> en0(m); en1(m); en2(m); en3(m); en4(m); billEn(m); peopleEn(m) }

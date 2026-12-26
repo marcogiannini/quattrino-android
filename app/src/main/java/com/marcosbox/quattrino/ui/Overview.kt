@@ -71,7 +71,7 @@ fun Overview(
                     Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).border(1.dp, C.lineStrong, RoundedCornerShape(12.dp)).clickable {
                         var id = ""
                         val error = app.edit { b ->
-                            id = b.save(null, TxInput(false, f.cents, f.categoryId, today, f.note, f.payment, f.accountId?.takeIf { a -> b.accounts().any { it.id == a } }))
+                            id = b.save(null, TxInput(false, f.cents, f.categoryId, today, f.note, f.payment, f.accountId?.takeIf { a -> b.accounts().any { it.id == a } }, personId = app.me))
                         }
                         app.toast = if (error != null) Toast(error, null) else Toast(app.t("app.added")) { app.edit { it.delete(id) } }
                     }.padding(12.dp),

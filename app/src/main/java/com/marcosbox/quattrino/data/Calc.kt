@@ -39,6 +39,10 @@ private fun <K> group(txs: List<Tx>, income: Boolean, from: LocalDate, to: Local
 fun byCategory(txs: List<Tx>, income: Boolean, from: LocalDate, to: LocalDate) = group(txs, income, from, to) { it.categoryId }
 fun byPayment(txs: List<Tx>, income: Boolean, from: LocalDate, to: LocalDate) = group(txs, income, from, to) { it.payment }
 
+/** `known` = persone esistenti: le altre contano come "senza persona" (chiave nulla). */
+fun byPerson(txs: List<Tx>, known: Set<String>, income: Boolean, from: LocalDate, to: LocalDate) =
+    group(txs, income, from, to) { t -> t.personId?.takeIf { it in known } }
+
 data class MonthPoint(val month: YearMonth, val totals: Totals)
 
 fun monthlySeries(txs: List<Tx>, from: YearMonth, to: YearMonth): List<MonthPoint> {

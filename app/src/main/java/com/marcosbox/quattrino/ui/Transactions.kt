@@ -34,7 +34,7 @@ fun TxRow(app: AppState, tx: Tx, category: Category?, onClick: () -> Unit) {
                 Text(app.categoryName(category), color = C.text, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (tx.recurringId != null) Lucide("refresh-cw", 13.dp, C.muted, app.t("tx.recurringBadge"))
             }
-            val note = listOfNotNull(tx.payment?.let(app::paymentName), tx.note.ifEmpty { null }).joinToString(" · ")
+            val note = listOfNotNull(app.personName(tx.personId).ifEmpty { null }, tx.payment?.let(app::paymentName), tx.note.ifEmpty { null }).joinToString(" · ")
             if (note.isNotEmpty()) Text(note, color = C.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text((if (tx.income) "+" else "−") + app.money(tx.cents), color = if (tx.income) C.accentInk else C.text, fontWeight = FontWeight.ExtraBold)
@@ -52,6 +52,8 @@ fun Transactions(app: AppState, month: YearMonth, onMonth: (YearMonth) -> Unit, 
     var type by remember { mutableStateOf("all") }
     var cat by remember { mutableStateOf("all") }
     var pay by remember { mutableStateOf("all") }
+    var who by remember { mutableStateOf("all") }
+    val known = remember(rev) { book.personIds() }
     var q by remember { mutableStateOf("") }
 
     H1(app.t("tx.title"))
@@ -62,6 +64,7 @@ fun Transactions(app: AppState, month: YearMonth, onMonth: (YearMonth) -> Unit, 
         Select(null, listOf("all" to app.t("tx.allPay")) + PAYMENTS.map { it to app.paymentName(it) } + ("none" to app.t("sheet.payNone")), pay, Modifier.weight(1.3f)) { pay = it }
     }
     Select(null, listOf("all" to app.t("tx.allCats")) + categories.map { it.id to app.categoryName(it) }, cat) { cat = it }
+    if (app.hasPeople) Select(null, listOf("all" to app.t("pe.all")) + app.personOptions() + ("none" to app.t("pe.none")), who) { who = it }
 
     val needle = q.trim().lowercase(app.locale)
     val rows = txs.filter { x ->
@@ -69,6 +72,7 @@ fun Transactions(app: AppState, month: YearMonth, onMonth: (YearMonth) -> Unit, 
             (type == "all" || x.income == (type == "income")) &&
             (cat == "all" || x.categoryId == cat) &&
             (pay == "all" || if (pay == "none") x.payment == null else x.payment == pay) &&
+            (who == "all" || if (who == "none") x.personId !in known else x.personId == who) &&
             (needle.isEmpty() || needle in x.note.lowercase(app.locale) || needle in app.categoryName(byId[x.categoryId]).lowercase(app.locale))
     }
     if (rows.isEmpty()) Muted(app.t("tx.empty"))
