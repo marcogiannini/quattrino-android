@@ -131,8 +131,8 @@ try:
     install_data(demo("it-IT", LANGS["it-IT"]), '<string name="provider">server</string><string name="conflicts">' + c.replace('"', "&quot;") + '</string>')
     start()
     tap(t["nav.settings"])
-    for i in range(5):
-        shot(f"conto/5-conflitti-{i}")
+    for i in range(25):
+        pass
         if any(x.get("text") == t["sy.ignoreAll"] for x in nodes()):
             swipe(); shot("conto/6-conflitti"); break
         swipe()
