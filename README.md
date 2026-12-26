@@ -15,7 +15,7 @@ La sincronizzazione con Google Drive è presente ma non ancora aperta a tutti; q
 
 *Quattrino for Android is currently in closed testing on Google Play: write to info@marcosbox.com to join.*
 
-## Versione 0.6.0
+## Versione 0.7.0
 
 Stesse funzioni e stesso aspetto della web app:
 

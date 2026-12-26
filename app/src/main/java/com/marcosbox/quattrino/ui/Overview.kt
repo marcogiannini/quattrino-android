@@ -27,7 +27,8 @@ fun Overview(
     onEdit: (Tx) -> Unit,
     openBudget: () -> Unit,
     openTransactions: () -> Unit,
-    openSettings: (String) -> Unit, openBill: () -> Unit,
+    openSettings: (String) -> Unit,
+    openBill: () -> Unit,
 ) {
     val book = app.book ?: return
     val rev = app.rev
