@@ -15,14 +15,34 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val SLIDES = listOf("house", "plus", "chart-column", "cloud")
+/** Icona e numero dei testi (`tut.title…`, `tut.text…`) di ogni scheda. */
+private val SLIDES = listOf("house" to 1, "plus" to 2, "chart-column" to 3, "users" to 5, "cloud" to 4)
 
-/** Quattro schede di benvenuto, a tutto schermo: al primo avvio o su richiesta dalle Impostazioni. */
+/** Schede di benvenuto, a tutto schermo: al primo avvio o su richiesta dalle Impostazioni. */
 @Composable
 fun Tutorial(app: AppState, onClose: () -> Unit) {
     var i by rememberSaveable { mutableIntStateOf(0) }
     val last = i == SLIDES.lastIndex
+    val (icon, n) = SLIDES[i]
     BackHandler { if (i > 0) i-- else onClose() }
+    Slide(app, icon, n, "${i + 1} / ${SLIDES.size}") {
+        Btn(app.t(if (i == 0) "tut.skip" else "tut.back")) { if (i == 0) onClose() else i-- }
+        Btn(app.t(if (last) "tut.start" else "tut.next"), primary = true) { if (last) onClose() else i++ }
+    }
+}
+
+/** La sola scheda sulle persone, una volta, per chi ha già l'app. `onClose(true)` = apri le impostazioni. */
+@Composable
+fun News(app: AppState, onClose: (Boolean) -> Unit) {
+    BackHandler { onClose(false) }
+    Slide(app, "users", 5, app.t("tut.news")) {
+        Btn(app.t("tut.later")) { onClose(false) }
+        Btn(app.t("tut.openPeople"), primary = true) { onClose(true) }
+    }
+}
+
+@Composable
+private fun Slide(app: AppState, icon: String, n: Int, note: String, buttons: @Composable RowScope.() -> Unit) {
     // Il clickable senza effetto impedisce di toccare ciò che sta sotto.
     Column(
         Modifier.fillMaxSize().background(C.bg).clickable(interactionSource = null, indication = null) {}.safeDrawingPadding().padding(24.dp),
@@ -31,14 +51,11 @@ fun Tutorial(app: AppState, onClose: () -> Unit) {
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         ) {
-            Lucide(SLIDES[i], 64.dp, C.accent)
-            H1(app.t("tut.title${i + 1}"))
-            Text(app.t("tut.text${i + 1}"), color = C.text, fontSize = 17.sp, lineHeight = 24.sp, textAlign = TextAlign.Center)
-            Muted("${i + 1} / ${SLIDES.size}")
+            Lucide(icon, 64.dp, C.accent)
+            H1(app.t("tut.title$n"))
+            Text(app.t("tut.text$n"), color = C.text, fontSize = 17.sp, lineHeight = 24.sp, textAlign = TextAlign.Center)
+            Muted(note)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Btn(app.t(if (i == 0) "tut.skip" else "tut.back")) { if (i == 0) onClose() else i-- }
-            Btn(app.t(if (last) "tut.start" else "tut.next"), primary = true) { if (last) onClose() else i++ }
-        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, content = buttons)
     }
 }

@@ -19,7 +19,7 @@ fun duplicateTransactions(list: List<Tx>, categories: List<Category>): List<Dupl
     val names = categoryNames(categories)
     return group(
         list,
-        { listOf(it.income, it.cents, it.date, it.note.trim().lowercase(), names[it.categoryId] ?: it.categoryId) },
+        { listOf(it.income, it.cents, it.date, it.note.trim().lowercase(), names[it.categoryId] ?: it.categoryId, it.personId ?: "") },
         // Prima (quindi conservate) le voci con scontrino, poi le più vecchie.
         { "${if (it.receiptId != null) 0 else 1}|${it.createdAt}|${it.id}" },
         { it.id },

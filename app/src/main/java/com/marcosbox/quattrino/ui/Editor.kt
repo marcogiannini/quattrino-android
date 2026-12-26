@@ -123,6 +123,8 @@ fun TransactionSheet(app: AppState, tx: Tx?, draft: BillDraft? = null, onClose: 
         val last = if (tx != null) tx.accountId else previous.firstOrNull { it.accountId != null }?.accountId
         mutableStateOf(last?.takeIf { id -> book.accounts().any { it.id == id } })
     }
+    // Un movimento nuovo è di chi usa questo telefono.
+    var personId by remember { mutableStateOf(if (tx != null) tx.personId?.takeIf { app.personName(it).isNotEmpty() } else app.me) }
     var receiptId by remember { mutableStateOf(tx?.receiptId) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -168,6 +170,7 @@ fun TransactionSheet(app: AppState, tx: Tx?, draft: BillDraft? = null, onClose: 
                 parts = parts + ((options.firstOrNull { it.id !in used }?.id ?: effective) to "")
             }
         }
+        PersonPicker(app, income, personId) { personId = it }
         PaymentPicker(app, payment) { payment = it }
         AccountSelect(app, accountId) { accountId = it }
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -193,7 +196,7 @@ fun TransactionSheet(app: AppState, tx: Tx?, draft: BillDraft? = null, onClose: 
                 if (cents == null) {
                     error = app.t("sheet.amountInvalid")
                 } else {
-                    val main = TxInput(income, cents, effective, date, note, payment, accountId, receiptId)
+                    val main = TxInput(income, cents, effective, date, note, payment, accountId, receiptId, personId)
                     val split = parts.map { main.copy(categoryId = it.first, cents = parseCents(it.second) ?: 0L, receiptId = null) }
                     if (split.isNotEmpty() && (split.any { it.cents <= 0 } || rest <= 0)) {
                         error = app.t("sheet.splitInvalid")

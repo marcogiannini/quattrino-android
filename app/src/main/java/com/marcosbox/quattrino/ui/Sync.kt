@@ -93,8 +93,9 @@ private fun Connect(app: AppState) {
 
     var account by rememberSaveable { mutableStateOf("") }
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        if (GoogleDrive.tokenFromConsent(context, result.data) != null) app.sync.connectDrive(phrase, account)
-        else error = app.tr("Accesso a Google non concesso.", "Google access not granted.")
+        val reason = GoogleDrive.consentError(context, result.resultCode, result.data)
+        if (reason == null) app.sync.connectDrive(phrase, account)
+        else error = app.tr("Accesso a Google non concesso.", "Google access not granted.") + " ($reason)"
     }
     val chooser = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         account = GoogleDrive.chosenAccount(result.data)
@@ -179,7 +180,9 @@ private fun Connected(app: AppState) {
     var error by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf<String?>(null) }
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        if (GoogleDrive.tokenFromConsent(context, result.data) != null) sync.schedule(0)
+        val reason = GoogleDrive.consentError(context, result.resultCode, result.data)
+        if (reason == null) sync.schedule(0)
+        else error = app.tr("Accesso a Google non concesso.", "Google access not granted.") + " ($reason)"
     }
 
     Small(if (sync.provider == "drive") app.t("sy.p.google") + " · " + sync.account else sync.url)

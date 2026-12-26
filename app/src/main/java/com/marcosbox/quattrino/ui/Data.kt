@@ -64,7 +64,7 @@ fun BackupPanel(app: AppState) {
         val book = app.book
         if (uri != null && book != null) {
             val categories = book.categories().associateBy { it.id }
-            val text = toCsv(book.transactions(), app.t("csv.header"), app.t("csv.income"), app.t("csv.expense"), { id -> categories[id]?.let(app::categoryName) ?: app.t("csv.removed") }, app::paymentName)
+            val text = toCsv(book.transactions(), app.t("csv.header") + (if (app.hasPeople) ";" + app.t("pe.person") else ""), app.t("csv.income"), app.t("csv.expense"), { id -> categories[id]?.let(app::categoryName) ?: app.t("csv.removed") }, app::paymentName, if (app.hasPeople) ({ app.personName(it.personId) }) else null)
             message = if (runCatching { write(context, uri, text.toByteArray()) }.isSuccess) app.t("bk.csvSaved") else app.t("common.unexpected")
         }
     }
@@ -73,7 +73,7 @@ fun BackupPanel(app: AppState) {
         val book = app.book
         if (uri != null && book != null) {
             val categories = book.categories().associateBy { it.id }
-            val data = toXlsx(book.transactions(), app.t("csv.header"), app.t("csv.income"), app.t("csv.expense"), { id -> categories[id]?.let(app::categoryName) ?: app.t("csv.removed") }, app::paymentName)
+            val data = toXlsx(book.transactions(), app.t("csv.header") + (if (app.hasPeople) ";" + app.t("pe.person") else ""), app.t("csv.income"), app.t("csv.expense"), { id -> categories[id]?.let(app::categoryName) ?: app.t("csv.removed") }, app::paymentName, if (app.hasPeople) ({ app.personName(it.personId) }) else null)
             message = if (runCatching { write(context, uri, data) }.isSuccess) app.t("bk.xlsxSaved") else app.t("common.unexpected")
         }
     }

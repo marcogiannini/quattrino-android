@@ -13,6 +13,7 @@ private fun xml(s: String) = s.filter { it == '\t' || it == '\n' || it == '\r' |
 fun toXlsx(
     txs: List<Tx>, header: String, income: String, expense: String,
     category: (String) -> String, payment: (String) -> String,
+    person: ((Tx) -> String)? = null,
 ): ByteArray {
     fun text(v: String, style: Int = 0) =
         "<c t=\"inlineStr\"" + (if (style > 0) " s=\"$style\"" else "") + "><is><t xml:space=\"preserve\">${xml(v)}</t></is></c>"
@@ -33,7 +34,7 @@ fun toXlsx(
                     "<c s=\"2\"><v>$amount</v></c>",
                     text(x.payment?.let(payment) ?: ""),
                     text(x.note),
-                ),
+                ) + listOfNotNull(person?.let { text(it(x)) }),
             ),
         )
     }
@@ -42,7 +43,7 @@ fun toXlsx(
     val rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
     val pkg = "http://schemas.openxmlformats.org/package/2006"
     val type = "application/vnd.openxmlformats-officedocument.spreadsheetml"
-    val cols = listOf(12, 10, 24, 12, 18, 40).mapIndexed { i, w -> "<col min=\"${i + 1}\" max=\"${i + 1}\" width=\"$w\" customWidth=\"1\"/>" }.joinToString("")
+    val cols = (listOf(12, 10, 24, 12, 18, 40) + listOfNotNull(person?.let { 18 })).mapIndexed { i, w -> "<col min=\"${i + 1}\" max=\"${i + 1}\" width=\"$w\" customWidth=\"1\"/>" }.joinToString("")
     val files = listOf(
         "[Content_Types].xml" to "$head<Types xmlns=\"$pkg/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"$type.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"$type.worksheet+xml\"/><Override PartName=\"/xl/styles.xml\" ContentType=\"$type.styles+xml\"/></Types>",
         "_rels/.rels" to "$head<Relationships xmlns=\"$pkg/relationships\"><Relationship Id=\"rId1\" Type=\"$rel/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>",

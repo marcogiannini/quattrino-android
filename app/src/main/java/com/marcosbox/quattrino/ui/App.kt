@@ -39,7 +39,7 @@ fun App(app: AppState) {
     var tab by rememberSaveable { mutableStateOf("home") }
     var month by remember { mutableStateOf(YearMonth.now()) }
     var editor by remember { mutableStateOf<EditorRequest?>(null) }
-    // Sezione delle impostazioni su cui fermarsi ("accounts" o "backup").
+    // Sezione delle impostazioni su cui fermarsi ("people", "accounts", "sync" o "backup").
     var focus by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(app.newRequested) {
@@ -146,6 +146,13 @@ fun App(app: AppState) {
         editor = EditorRequest(null, draft)
     }
     if (app.tutorial && editor == null) Tutorial(app) { app.closeTutorial() }
+    else if (app.news && editor == null && !bill) News(app) { open ->
+        app.closeNews()
+        if (open) {
+            focus = "people"
+            tab = "settings"
+        }
+    }
 }
 
 @Composable

@@ -30,6 +30,7 @@ private fun describe(app: AppState, r: JSONObject): List<Pair<String, String>> {
     add("note", text("note"))
     if (text("payment").isNotEmpty()) add("payment", app.paymentName(text("payment")))
     if (text("accountId").isNotEmpty()) add("accountId", book?.accounts()?.firstOrNull { it.id == text("accountId") }?.name ?: "")
+    if (text("personId").isNotEmpty()) add("personId", app.personName(text("personId")))
     if (text("receiptId").isNotEmpty()) add("receiptId", app.t("rx.label"))
     if (r.optBoolean("archived")) add("archived", app.t("sy.archived"))
     return out

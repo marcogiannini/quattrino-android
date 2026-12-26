@@ -193,14 +193,16 @@ fun toCsv(
     expenseWord: String,
     categoryName: (String) -> String,
     paymentName: (String) -> String,
+    /** Nome della persona di un movimento; nullo se non si usano le persone (la colonna allora non c'è). */
+    person: ((Tx) -> String)? = null,
 ): String {
     fun quote(v: String) = if (v.any { it in "\";\n\r" }) "\"${v.replace("\"", "\"\"")}\"" else v
     fun text(v: String) = quote(if (v.isNotEmpty() && v[0] in "=+-@\t\r") "'$v" else v)
     val lines = txs.sortedWith(compareBy<Tx> { it.date }.thenBy { it.createdAt }).map {
-        listOf(
+        (listOf(
             it.date.toString(), if (it.income) incomeWord else expenseWord, text(categoryName(it.categoryId)),
             centsToInput(if (it.income) it.cents else -it.cents), it.payment?.let(paymentName) ?: "", text(it.note),
-        ).joinToString(";")
+        ) + listOfNotNull(person?.let { p -> text(p(it)) })).joinToString(";")
     }
     return "\uFEFF" + (listOf(header) + lines).joinToString("\r\n") + "\r\n"
 }

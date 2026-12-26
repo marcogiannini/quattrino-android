@@ -27,12 +27,13 @@ import java.time.LocalDate
 @Composable
 fun Settings(app: AppState, focus: String?, onFocused: () -> Unit) {
     val accounts = remember { BringIntoViewRequester() }
+    val people = remember { BringIntoViewRequester() }
     val backup = remember { BringIntoViewRequester() }
     val sync = remember { BringIntoViewRequester() }
     LaunchedEffect(focus) {
         if (focus != null) {
             delay(100)
-            (if (focus == "backup") backup else if (focus == "sync") sync else accounts).bringIntoView()
+            (if (focus == "backup") backup else if (focus == "sync") sync else if (focus == "people") people else accounts).bringIntoView()
             onFocused()
         }
     }
@@ -50,6 +51,7 @@ fun Settings(app: AppState, focus: String?, onFocused: () -> Unit) {
     LockPanel(app)
     GuardPanel(app)
     AlertsPanel(app)
+    Box(Modifier.bringIntoViewRequester(people)) { PeoplePanel(app) }
     Box(Modifier.bringIntoViewRequester(accounts)) { AccountsPanel(app) }
     RecurringPanel(app)
     CategoriesPanel(app)
@@ -225,6 +227,7 @@ private fun RecurringPanel(app: AppState) {
                 if (next != null) app.t("rc.next", "date" to app.dateLabel(next)) else app.t("rc.ended"),
                 r.end?.takeIf { next != null }?.let { app.t("rc.until", "date" to app.dateLabel(it)) },
                 r.payment?.let(app::paymentName),
+                app.personName(r.personId).ifEmpty { null },
                 r.note.ifEmpty { null },
             ).joinToString(" · ")
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -255,6 +258,7 @@ private fun RecurringSheet(app: AppState, rule: Rule?, onClose: () -> Unit) {
     var end by remember { mutableStateOf(rule?.end) }
     var payment by remember { mutableStateOf(rule?.payment) }
     var accountId by remember { mutableStateOf(rule?.accountId) }
+    var personId by remember { mutableStateOf(if (rule != null) rule.personId?.takeIf { app.personName(it).isNotEmpty() } else app.me) }
     var categoryId by remember { mutableStateOf(rule?.categoryId ?: "") }
     var error by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf(false) }
@@ -265,6 +269,7 @@ private fun RecurringSheet(app: AppState, rule: Rule?, onClose: () -> Unit) {
         Segmented(listOf(false to app.t("common.expenseSingle"), true to app.t("common.incomeSingle")), income, enabled = rule == null) { income = it }
         Field(app.t("sheet.amount", "currency" to app.currency), amount, { amount = it }, number = true, placeholder = "0,00", big = true, max = 16)
         CategoryPicker(app, options, effective) { categoryId = it }
+        PersonPicker(app, income, personId) { personId = it }
         PaymentPicker(app, payment) { payment = it }
         AccountSelect(app, accountId) { accountId = it }
         Select(app.t("rc.freq"), FREQUENCIES.map { it to app.t("rc.f.$it") }, frequency, enabled = rule == null) { frequency = it }
@@ -280,7 +285,7 @@ private fun RecurringSheet(app: AppState, rule: Rule?, onClose: () -> Unit) {
             if (cents == null) {
                 error = app.t("sheet.amountInvalid")
             } else {
-                val problem = app.edit { it.saveRule(Rule(rule?.id ?: "", income, cents, effective, note, frequency, start, end, payment, accountId)) }
+                val problem = app.edit { it.saveRule(Rule(rule?.id ?: "", income, cents, effective, note, frequency, start, end, payment, accountId, personId)) }
                 if (problem == null) onClose() else error = problem
             }
         }

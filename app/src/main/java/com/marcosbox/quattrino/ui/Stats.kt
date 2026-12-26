@@ -65,6 +65,13 @@ fun Stats(app: AppState, month: YearMonth, onMonth: (YearMonth) -> Unit) {
             ShareBar(app, app.categoryName(c), r.cents, r.share, c?.let { Color(android.graphics.Color.parseColor(it.color)) } ?: C.muted) { CategoryIcon(c, 16.dp, C.text) }
         }
     }
+    if (app.hasPeople) Card {
+        H2(app.t("pe.stats"))
+        val people = book.people().associateBy { it.id }
+        val rows = byPerson(txs, book.personIds(), income, a, b)
+        if (rows.isEmpty()) Muted(app.t("st.none"))
+        for (r in rows) ShareBar(app, app.personName(r.key).ifEmpty { app.t("pe.none") }, r.cents, r.share, personColor(people[r.key]) ?: C.muted) { Lucide("users", 16.dp, C.text) }
+    }
     Card {
         H2(app.t("st.byPayment"))
         val rows = byPayment(txs, income, a, b)
