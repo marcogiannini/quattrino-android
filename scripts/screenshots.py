@@ -111,7 +111,7 @@ demo_bar()
 t = texts("it")
 t.update(dict(re.findall(r'm\["([^"]+)"\] = "((?:[^"\\]|\\.)*)"', open("app/src/main/java/com/marcosbox/quattrino/ui/TextsBill.kt", encoding="utf-8").read().split("fun billEn")[0])))
 def type_in(label, value):
-    tap(label); sh("input", "text", value); time.sleep(1); sh("input", "keyevent", "111"); time.sleep(1)
+    tap(label); sh("input", "text", value); time.sleep(1); sh("input", "keyevent", "4"); time.sleep(1)
 def swipe():
     sh("input", "swipe", "540", "1600", "540", "500", "500"); time.sleep(2)
 
