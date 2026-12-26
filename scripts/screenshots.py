@@ -108,47 +108,36 @@ def demo_bar():
 
 sh("logcat", "-c")
 demo_bar()
-for locale, info in LANGS.items():
-    lang = locale[:2]
-    t = texts(lang)
-    install_data(demo(locale, info))
-    start()
-    demo_bar()
-    shot(f"{lang}/1-panoramica")
-    tap(t["nav.tx"]); shot(f"{lang}/2-movimenti")
-    tap(t["nav.stats"]); shot(f"{lang}/3-statistiche")
-    tap(t["nav.budget"]); shot(f"{lang}/4-budget")
-    sh("am", "force-stop", PKG)
-    start("-a", PKG + ".NEW")
-    shot(f"{lang}/5-nuova-spesa")
-
-# prove: impostazioni nuove, blocco schermo, notifica
 t = texts("it")
+t.update(dict(re.findall(r'm\["([^"]+)"\] = "((?:[^"\\]|\\.)*)"', open("app/src/main/java/com/marcosbox/quattrino/ui/TextsBill.kt", encoding="utf-8").read().split("fun billEn")[0])))
+def type_in(label, value):
+    tap(label); sh("input", "text", value); time.sleep(1); sh("input", "keyevent", "111"); time.sleep(1)
+def swipe():
+    sh("input", "swipe", "540", "1600", "540", "500", "500"); time.sleep(2)
+
 install_data(demo("it-IT", LANGS["it-IT"]))
 start()
-tap(t["nav.settings"])
-shot("prove/impostazioni-1")
-sh("input", "swipe", "540", "1500", "540", "500", "600"); time.sleep(2)
-shot("prove/impostazioni-2")
+shot("conto/0-panoramica")
+tap(t["bill.open"]); time.sleep(1)
+type_in("0,00", "100"); tap("+"); shot("conto/1-veloce")
+tap(t["bill.record"]); time.sleep(2); shot("conto/2-registra")
+sh("am", "force-stop", PKG)
+start("-a", PKG + ".SPLIT")
+tap(t["bill.group"]); shot("conto/3-comitiva")
+tap("+ " + t["bill.addExpense"]); type_in("0,00", "90"); swipe(); shot("conto/4-risultato")
 
-sh("locksettings", "set-pin", "1234")
-install_data(demo("it-IT", LANGS["it-IT"]), '<boolean name="biometric" value="true" />')
+c = '[{"table":"transactions","id":"tx1","remoteWon":false,"key":"a/b","loser":{"id":"tx1","type":"expense","amountCents":8100,"categoryId":"cat-alimentari","date":"%s","note":"Spesa","updatedAt":"1790000000000-00000-demo0002"}}]' % TODAY.isoformat()
+install_data(demo("it-IT", LANGS["it-IT"]), '<string name="provider">server</string><string name="conflicts">' + c.replace('"', "&quot;") + '</string>')
 start()
-shot("prove/blocco-richiesta")
-sh("input", "text", "1234"); sh("input", "keyevent", "66"); time.sleep(4)
-shot("prove/blocco-superato")
-sh("locksettings", "clear", "--old", "1234")
-
-install_data(demo("it-IT", LANGS["it-IT"]), '<boolean name="notify" value="true" />')
-sh("pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS")
-subprocess.run(["adb", "root"], check=False); time.sleep(5)
-sh("am", "broadcast", "-n", PKG + "/.notify.DueReceiver", "-a", PKG + ".DUE"); time.sleep(3)
-sh("cmd", "statusbar", "expand-notifications"); time.sleep(2)
-shot("prove/notifica")
-dump = sh("dumpsys", "notification", "--noredact")
+tap(t["nav.settings"])
+for i in range(5):
+    shot(f"conto/5-conflitti-{i}")
+    if any(x.get("text") == t["sy.ignoreAll"] for x in nodes()):
+        swipe(); shot("conto/6-conflitti"); break
+    swipe()
 widgets = sh("dumpsys", "appwidget")
 crash = subprocess.run(["adb", "logcat", "-d", "-b", "crash"], capture_output=True, text=True).stdout
-with open(f"{OUT}/prove/esito.txt", "w") as f:
-    f.write("notifica: %s\n" % ("Palestra" in dump))
-    f.write("widget registrato: %s\n" % ("NewExpenseWidget" in widgets))
+os.makedirs(OUT + "/conto", exist_ok=True)
+with open(f"{OUT}/conto/esito.txt", "w") as f:
+    f.write("widget: %s %s\n" % ("SplitWidget" in widgets, "NewExpenseWidget" in widgets))
     f.write("crash:\n" + crash[-6000:])
