@@ -96,7 +96,7 @@ fun parseSigned(raw: String): Pair<Long, Boolean>? {
     s = s.replace(Regex("^[−–]"), "-")
     if (s.startsWith("-")) { negative = !negative; s = s.drop(1) } else if (s.startsWith("+")) s = s.drop(1)
     if (s.endsWith("-")) { negative = true; s = s.dropLast(1) }
-    return parseCents(s)?.let { it to negative }
+    return parseFileCents(s)?.let { it to negative }
 }
 
 private val INCOME_WORDS = setOf("entrata", "entrate", "income", "credit", "credito", "accredito", "in", "+", "revenu", "revenus", "ingreso", "ingresos", "einnahme", "einnahmen")
