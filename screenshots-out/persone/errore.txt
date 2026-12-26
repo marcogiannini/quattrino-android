@@ -1,0 +1,38 @@
+SystemExit('non trovo «Non indicato»')
+
+
+
+
+
+
+
+Attiva il blocco
+Blocco con impronta o volto
+Per aprire l’app serve l’impronta, il volto o il blocco schermo del telefono.
+
+Disattivo
+
+Attivo
+Notifiche delle scadenze
+Un avviso la mattina, il giorno prima e il giorno di una spesa ricorrente. Con il blocco a passphrase l’avviso non riporta nomi né importi.
+
+Disattivo
+
+Attivo
+Persone
+Se usate Quattrino in famiglia con lo stesso accesso, segna chi ha pagato ogni spesa. È un’etichetta: tutti vedono e modificano tutto.
+Marco
+
+Modifica
+
+
+
+Panoramica
+
+Movimenti
+
+Statistiche
+
+Budget
+
+Impostazioni
