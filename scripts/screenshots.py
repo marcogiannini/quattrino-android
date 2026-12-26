@@ -115,29 +115,35 @@ def type_in(label, value):
 def swipe():
     sh("input", "swipe", "540", "1600", "540", "500", "500"); time.sleep(2)
 
-install_data(demo("it-IT", LANGS["it-IT"]))
-start()
-shot("conto/0-panoramica")
-tap(t["bill.open"]); time.sleep(1)
-type_in(t["bill.total"].replace("{currency}", "EUR"), "100"); tap("+"); shot("conto/1-veloce")
-tap(t["bill.record"]); time.sleep(2); shot("conto/2-registra")
-sh("am", "force-stop", PKG)
-start("-a", PKG + ".SPLIT")
-tap(t["bill.group"]); shot("conto/3-comitiva")
-tap("+ " + t["bill.addExpense"]); swipe(); type_in(t["bill.amount"], "90"); swipe(); shot("conto/4-risultato")
-
-c = '[{"table":"transactions","id":"tx1","remoteWon":false,"key":"a/b","loser":{"id":"tx1","type":"expense","amountCents":8100,"categoryId":"cat-alimentari","date":"%s","note":"Spesa","updatedAt":"1790000000000-00000-demo0002"}}]' % TODAY.isoformat()
-install_data(demo("it-IT", LANGS["it-IT"]), '<string name="provider">server</string><string name="conflicts">' + c.replace('"', "&quot;") + '</string>')
-start()
-tap(t["nav.settings"])
-for i in range(5):
-    shot(f"conto/5-conflitti-{i}")
-    if any(x.get("text") == t["sy.ignoreAll"] for x in nodes()):
-        swipe(); shot("conto/6-conflitti"); break
-    swipe()
-widgets = sh("dumpsys", "appwidget")
-crash = subprocess.run(["adb", "logcat", "-d", "-b", "crash"], capture_output=True, text=True).stdout
-os.makedirs(OUT + "/conto", exist_ok=True)
-with open(f"{OUT}/conto/esito.txt", "w") as f:
-    f.write("widget: %s %s\n" % ("SplitWidget" in widgets, "NewExpenseWidget" in widgets))
-    f.write("crash:\n" + crash[-6000:])
+try:
+    install_data(demo("it-IT", LANGS["it-IT"]))
+    start()
+    shot("conto/0-panoramica")
+    tap(t["bill.open"]); time.sleep(1)
+    type_in(t["bill.total"].replace("{currency}", "EUR"), "100"); tap("+"); shot("conto/1-veloce")
+    tap(t["bill.record"]); time.sleep(2); shot("conto/2-registra")
+    sh("am", "force-stop", PKG)
+    start("-a", PKG + ".SPLIT")
+    tap(t["bill.group"]); shot("conto/3-comitiva")
+    tap("+ " + t["bill.addExpense"]); swipe(); type_in(t["bill.amount"], "90"); swipe(); shot("conto/4-risultato")
+    
+    c = '[{"table":"transactions","id":"tx1","remoteWon":false,"key":"a/b","loser":{"id":"tx1","type":"expense","amountCents":8100,"categoryId":"cat-alimentari","date":"%s","note":"Spesa","updatedAt":"1790000000000-00000-demo0002"}}]' % TODAY.isoformat()
+    install_data(demo("it-IT", LANGS["it-IT"]), '<string name="provider">server</string><string name="conflicts">' + c.replace('"', "&quot;") + '</string>')
+    start()
+    tap(t["nav.settings"])
+    for i in range(5):
+        shot(f"conto/5-conflitti-{i}")
+        if any(x.get("text") == t["sy.ignoreAll"] for x in nodes()):
+            swipe(); shot("conto/6-conflitti"); break
+        swipe()
+    widgets = sh("dumpsys", "appwidget")
+    crash = subprocess.run(["adb", "logcat", "-d", "-b", "crash"], capture_output=True, text=True).stdout
+    os.makedirs(OUT + "/conto", exist_ok=True)
+    with open(f"{OUT}/conto/esito.txt", "w") as f:
+        f.write("widget: %s %s\n" % ("SplitWidget" in widgets, "NewExpenseWidget" in widgets))
+        f.write("crash:\n" + crash[-6000:])
+except BaseException as e:
+    shot("conto/errore")
+    with open(OUT + "/conto/errore.txt", "w") as f:
+        f.write(repr(e) + "\n" + repr([(x.get("text"), x.get("content-desc"), x.get("bounds")) for x in nodes() if x.get("text") or x.get("content-desc")]))
+        f.write("\n" + subprocess.run(["adb", "logcat", "-d", "-b", "crash"], capture_output=True, text=True).stdout[-5000:])
