@@ -133,7 +133,7 @@ try:
     tap(t["tut.openPeople"]); time.sleep(1); shot("persone/3-persone")
     tap(t["pe.add"]); time.sleep(1); type_in(t["pe.name"], "Marco"); shot("persone/4-nuova"); tap(t["common.save"])
     time.sleep(1); shot("persone/5-aggiunta")
-    tap(t["pe.meNone"]); shot("persone/6-menu"); tap("Marco"); time.sleep(1)
+    until(t["pe.meNone"]); tap(t["pe.meNone"]); shot("persone/6-menu"); tap("Marco"); time.sleep(1)
     until(t["pe.assign"]); shot("persone/7-assegna")
     sh("am", "force-stop", PKG); start()
     assert not any(x.get("text") == t["tut.openPeople"] for x in nodes()), "la novità ricompare"
