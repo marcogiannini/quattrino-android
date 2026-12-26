@@ -128,7 +128,10 @@ try:
     tap("+ " + t["bill.addExpense"]); swipe(); type_in(t["bill.amount"], "90"); swipe(); shot("conto/4-risultato")
     
     c = '[{"table":"transactions","id":"tx1","remoteWon":false,"key":"a/b","loser":{"id":"tx1","type":"expense","amountCents":8100,"categoryId":"cat-alimentari","date":"%s","note":"Spesa","updatedAt":"1790000000000-00000-demo0002"}}]' % TODAY.isoformat()
-    install_data(demo("it-IT", LANGS["it-IT"]), '<string name="provider">server</string><string name="conflicts">' + c.replace('"', "&quot;") + '</string>')
+    install_data(demo("it-IT", LANGS["it-IT"]))
+    open("sync.xml", "w").write('<?xml version="1.0" encoding="utf-8" standalone="yes" ?><map><string name="provider">server</string><string name="conflicts">' + c.replace('"', "&quot;") + '</string></map>')
+    subprocess.run(["adb", "push", "sync.xml", "/data/local/tmp/sync.xml"], check=True, capture_output=True)
+    sh("run-as", PKG, "cp", "/data/local/tmp/sync.xml", "shared_prefs/sync.xml")
     start()
     tap(t["nav.settings"])
     for i in range(25):
