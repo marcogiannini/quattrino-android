@@ -122,6 +122,66 @@ data class ImportPlan(
     val unmatched: List<UnmatchedCategory> = emptyList(),
 )
 
+const val MAX_IMPORT_FILES = 20
+
+private fun newKey(income: Boolean, name: String) = "new|$income|${name.lowercase()}"
+private val ImportItem.categoryKey get() = newCategory?.let { newKey(input.income, it) } ?: input.categoryId
+
+/**
+ * Movimenti con cui confrontare le righe del file, come nella web app. Ognuno vale per una riga sola: due righe
+ * uguali nello stesso file sono due movimenti veri, reimportare lo stesso file non ne aggiunge.
+ */
+private class KnownMovements {
+    private class Known(val account: String, val category: String)
+    private val map = HashMap<String, MutableList<Known>>()
+    private fun key(date: LocalDate, income: Boolean, cents: Long, note: String) =
+        "$date|$income|$cents|${note.trim().replace(Regex("\\s+"), " ").lowercase()}"
+
+    fun add(date: LocalDate, income: Boolean, cents: Long, note: String, account: String, category: String) {
+        map.getOrPut(key(date, income, cents, note)) { mutableListOf() } += Known(account, category)
+    }
+
+    /** Vero se il movimento c'è già. `category` si indica solo quando deve coincidere. */
+    fun take(date: LocalDate, income: Boolean, cents: Long, note: String, account: String, category: String?): Boolean {
+        val list = map[key(date, income, cents, note)] ?: return false
+        val same = list.filter { category == null || it.category == category }
+        // Chi non ha un conto può essere lo stesso movimento importato prima di sceglierlo.
+        val found = same.firstOrNull { it.account == account } ?: same.firstOrNull { it.account.isEmpty() || account.isEmpty() } ?: return false
+        return list.remove(found)
+    }
+}
+
+/** Le categorie nuove che servono a questi movimenti, una volta ciascuna. */
+fun categoriesToCreate(items: List<ImportItem>): List<Pair<String, Boolean>> =
+    items.filter { it.newCategory != null }.distinctBy { it.categoryKey }.map { it.newCategory!! to it.input.income }
+
+/** Un file da importare; `accountOf` dà il conto di ogni riga, se l'utente l'ha scelto. */
+class ImportFile(val table: Table, val monthFirst: Boolean, val accountOf: (Int) -> String? = { null })
+
+/**
+ * Pianifica più file insieme. Ogni file si confronta con i movimenti già presenti e con quelli dei file
+ * precedenti: così due estratti che si sovrappongono non raddoppiano i giorni in comune.
+ */
+fun planFiles(
+    files: List<ImportFile>,
+    categories: List<Category>,
+    existing: List<Tx>,
+    createCategories: Boolean,
+    aliases: Map<String, String> = emptyMap(),
+    mapping: Map<String, String> = emptyMap(),
+    accountIds: Set<String>? = null,
+): List<ImportPlan> {
+    val previous = mutableListOf<ImportItem>()
+    return files.map { f ->
+        planImport(f.table, categories, existing, f.monthFirst, createCategories, aliases, mapping, f.accountOf, accountIds, previous.toList())
+            .also { plan -> previous += plan.items.filter { !it.duplicate } }
+    }
+}
+
+/** Le categorie da abbinare di tutti i file, senza ripetizioni. */
+fun allUnmatched(plans: List<ImportPlan>): List<UnmatchedCategory> =
+    plans.flatMap { it.unmatched }.groupBy { it.key }.values.map { same -> same[0].copy(count = same.sumOf { it.count }) }
+
 fun mappingKey(name: String, income: Boolean) = "$income|${name.trim().lowercase()}"
 
 /** Un foglio o una tabella del file; per CSV e QIF ce n'è una sola, senza nome. `table` è nullo se mancano data o importo. */
@@ -151,6 +211,8 @@ private fun decodeText(bytes: ByteArray): String = try {
 /**
  * `aliases`: altri nomi accettati per le categorie predefinite (nome → id).
  * `mapping`: abbinamenti scelti dall'utente per le categorie non riconosciute (mappingKey → id).
+ * `accountIds`: conti esistenti; un movimento di un conto eliminato vale come senza conto.
+ * `previous`: movimenti che stanno per entrare dai file precedenti della stessa importazione.
  */
 fun planImport(
     table: Table,
@@ -160,17 +222,19 @@ fun planImport(
     createCategories: Boolean,
     aliases: Map<String, String> = emptyMap(),
     mapping: Map<String, String> = emptyMap(),
+    accountOf: (Int) -> String? = { null },
+    accountIds: Set<String>? = null,
+    previous: List<ImportItem> = emptyList(),
 ): ImportPlan {
     val active = categories.filter { !it.archived }
     val names = active.map { it.name.trim().lowercase() to it } +
         aliases.mapNotNull { (name, id) -> active.firstOrNull { it.id == id }?.let { name.lowercase() to it } }
-    fun key(date: LocalDate, income: Boolean, cents: Long, cat: String, note: String) = "$date|$income|$cents|$cat|$note"
-    val seen = HashMap<String, Int>()
-    for (t in existing) key(t.date, t.income, t.cents, t.categoryId, t.note).let { seen[it] = (seen[it] ?: 0) + 1 }
+    val known = KnownMovements()
+    for (t in existing) known.add(t.date, t.income, t.cents, t.note, t.accountId?.takeIf { accountIds == null || it in accountIds } ?: "", t.categoryId)
+    for (p in previous) p.input.let { known.add(it.date, it.income, it.cents, it.note, it.accountId ?: "", p.categoryKey) }
 
     val items = mutableListOf<ImportItem>()
     val errors = mutableListOf<Pair<Int, String>>()
-    val fresh = LinkedHashMap<String, Pair<String, Boolean>>()
     val unmatched = LinkedHashMap<String, UnmatchedCategory>()
     table.rows.take(MAX_IMPORT_ROWS).forEachIndexed { i, row ->
         val line = table.lines?.getOrNull(i) ?: (i + 2)
@@ -199,40 +263,47 @@ fun planImport(
         var create: String? = null
         if (id == null && wanted.isNotEmpty() && createCategories && wanted.length <= 40) {
             create = wanted
-            fresh.getOrPut("$income|${wanted.lowercase()}") { wanted to income }
         } else if (id == null) {
             val fallback = if (income) "cat-altre-entrate" else "cat-altro-spese"
             id = (active.firstOrNull { it.id == fallback } ?: active.firstOrNull { it.suits(income) })?.id
                 ?: run { errors += line to "category"; return@forEachIndexed }
         }
-        var duplicate = false
-        if (id != null) {
-            val k = key(date, income, amount.first, id, note)
-            val n = seen[k] ?: 0
-            if (n > 0) { duplicate = true; seen[k] = n - 1 }
-        }
-        items += ImportItem(line, TxInput(income, amount.first, id ?: "", date, note, parsePayment(cell(cols.payment))), create, duplicate)
+        val account = accountOf(i)?.ifEmpty { null }
+        // La categoria può essere stata cambiata dopo: conta solo se manca la nota e il file ne indica una.
+        val category = if (note.isEmpty() && wanted.isNotEmpty()) create?.let { newKey(income, it) } ?: id else null
+        val duplicate = known.take(date, income, amount.first, note, account ?: "", category)
+        items += ImportItem(line, TxInput(income, amount.first, id ?: "", date, note, parsePayment(cell(cols.payment)), account), create, duplicate)
     }
-    return ImportPlan(items, errors, fresh.values.toList(), table.rows.size > MAX_IMPORT_ROWS, unmatched.values.toList())
+    return ImportPlan(items, errors, categoriesToCreate(items), table.rows.size > MAX_IMPORT_ROWS, unmatched.values.toList())
 }
 
-/** Applica il piano tutto o niente: restituisce il registro aggiornato e quanti movimenti ha aggiunto. */
-fun commitImport(book: Book, plan: ImportPlan, skipDuplicates: Boolean): Pair<Book, Int> {
-    val next = book.copy()
-    val chosen = plan.items.filter { !(skipDuplicates && it.duplicate) }
-    val created = HashMap<String, String>()
-    var added = 0
-    for (item in chosen) {
-        var input = item.input
-        if (item.newCategory != null) {
-            val key = "${input.income}|${item.newCategory.lowercase()}"
-            val id = created.getOrPut(key) { next.addCategory(item.newCategory, if (input.income) "income" else "expense") }
-            input = input.copy(categoryId = id)
-        }
-        next.save(null, input)
-        added++
+/** Quanto serve per annullare un'importazione: i movimenti sono quelli creati da questo telefono tra `from` e `to`. */
+data class ImportReceipt(val from: String, val to: String, val categories: List<String>) {
+    fun encode() = (listOf(from, to) + categories).joinToString("\n")
+
+    companion object {
+        fun decode(text: String?): ImportReceipt? = text?.split("\n")?.takeIf { it.size >= 2 }?.let { ImportReceipt(it[0], it[1], it.drop(2)) }
     }
-    return next to added
+}
+
+data class ImportResult(val book: Book, val count: Int, val receipt: ImportReceipt?)
+
+fun commitImport(book: Book, plan: ImportPlan, skipDuplicates: Boolean) = commitImport(book, plan.items, skipDuplicates)
+
+/** Applica i movimenti di uno o più file, tutto o niente: `book` non cambia, si usa quello restituito. */
+fun commitImport(book: Book, items: List<ImportItem>, skipDuplicates: Boolean): ImportResult {
+    val next = book.copy()
+    val chosen = items.filter { !(skipDuplicates && it.duplicate) }
+    if (chosen.isEmpty()) return ImportResult(next, 0, null)
+    val accounts = next.accounts().map { it.id }.toSet()
+    val created = LinkedHashMap<String, String>()
+    for ((name, income) in categoriesToCreate(chosen)) created[newKey(income, name)] = next.addCategory(name, if (income) "income" else "expense")
+    val from = next.mark()
+    for (item in chosen) {
+        val id = item.newCategory?.let { created.getValue(item.categoryKey) } ?: item.input.categoryId
+        next.save(null, item.input.copy(categoryId = id, accountId = item.input.accountId?.takeIf { it in accounts }))
+    }
+    return ImportResult(next, chosen.size, ImportReceipt(from, next.mark(), created.values.toList()))
 }
 
 /** CSV per Excel italiano: ";", decimali con virgola, BOM. Le "formule" nel testo vengono neutralizzate. */

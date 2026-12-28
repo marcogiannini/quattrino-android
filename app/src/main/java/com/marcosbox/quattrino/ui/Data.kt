@@ -2,6 +2,7 @@ package com.marcosbox.quattrino.ui
 
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -17,7 +18,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
 private const val MAX_BACKUP = 25 * 1024 * 1024
 
@@ -149,110 +152,126 @@ fun BackupPanel(app: AppState) {
     }
 }
 
+/** Un file scelto, con le impostazioni che valgono solo per lui. */
+private data class Loaded(
+    val id: Int,
+    val name: String,
+    val sheets: List<ImportSource>,
+    val sheet: Int,
+    val monthFirst: Boolean,
+    val accountNotes: Boolean,
+    /** Conto scelto per ogni conto nominato nel file; "" per i file che non ne nominano. */
+    val accounts: Map<String, String?>,
+) {
+    val qif get() = sheets[sheet].qif
+}
+
+private fun fileName(context: Context, uri: Uri): String =
+    runCatching {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+    }.getOrNull() ?: uri.lastPathSegment ?: "?"
+
 @Composable
 fun ImportPanel(app: AppState) {
     val book = app.book ?: return
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var sheets by remember { mutableStateOf<List<ImportSource>>(emptyList()) }
-    var index by remember { mutableIntStateOf(0) }
-    var monthFirst by remember { mutableStateOf(false) }
+    var files by remember { mutableStateOf<List<Loaded>>(emptyList()) }
+    // File non letti, con il motivo: gli altri si importano lo stesso.
+    var failed by remember { mutableStateOf<List<String>>(emptyList()) }
     var create by remember { mutableStateOf(true) }
     var skip by remember { mutableStateOf(true) }
-    var accountNotes by remember { mutableStateOf(false) }
     // Abbinamenti toccati dall'utente; vuoto vuol dire "segui la scelta generale".
     var mapping by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var message by remember { mutableStateOf("") }
+    var confirmUndo by remember { mutableStateOf(false) }
 
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch {
-            sheets = emptyList()
+    /** Il file letto, oppure il motivo per cui non si può importare. */
+    fun load(id: Int, uri: Uri, name: String, accounts: List<Account>): Pair<Loaded?, String> {
+        val list = try {
+            readImportFile(read(context, uri, MAX_IMPORT_BYTES) ?: return null to app.t("im.tooBig"))
+        } catch (e: Throwable) {
+            return null to app.errorText(e as? Exception ?: Exception())
+        }
+        val first = list.indexOfFirst { it.table != null }
+        if (first < 0) return null to app.t("im.noColumns")
+        if (list.size == 1 && list[0].table!!.rows.isEmpty()) return null to app.t("im.empty")
+        val qif = list[first].qif
+        // Se il file nomina un conto che esiste già, si propone quello.
+        val named = (qif?.accounts?.distinct() ?: listOf("")).associateWith { a -> accounts.firstOrNull { it.name.trim().equals(a, ignoreCase = true) }?.id }
+        return Loaded(id, name, list, first, qif?.monthFirst ?: false, false, named) to ""
+    }
+
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) scope.launch {
+            files = emptyList()
+            failed = emptyList()
             message = ""
-            val result = withContext(Dispatchers.Default) {
-                runCatching {
-                    val bytes = read(context, uri, MAX_IMPORT_BYTES) ?: throw BookException("too-big")
-                    readImportFile(bytes)
-                }
+            val accounts = book.accounts()
+            val results = withContext(Dispatchers.Default) {
+                uris.take(MAX_IMPORT_FILES).mapIndexed { i, uri -> fileName(context, uri).let { name -> name to load(i, uri, name, accounts) } }
             }
-            result.onSuccess { list ->
-                val first = list.indexOfFirst { it.table != null }
-                if (first < 0) message = app.t("im.noColumns")
-                else if (list.size == 1 && list[0].table!!.rows.isEmpty()) message = app.t("im.empty")
-                else {
-                    index = first
-                    accountNotes = false
-                    // Le categorie dei QIF vengono da altri programmi: si propone un abbinamento. Negli altri file decide l'utente.
-                    mapping = list[first].qif?.let { q ->
-                        q.monthFirst?.let { monthFirst = it }
-                        planImport(q.table, book.categories(), emptyList(), false, true, categoryAliases()).unmatched
-                            .associate { it.key to (guessCategory(it.name, it.income, book.categories(), categoryAliases()) ?: "") }
-                    } ?: emptyMap()
-                    sheets = list
-                }
-            }.onFailure {
-                message = if ((it as? BookException)?.code == "too-big") app.t("im.tooBig") else app.errorText(it as? Exception ?: Exception())
-            }
+            val loaded = results.mapNotNull { it.second.first }
+            // Le categorie dei QIF vengono da altri programmi: si propone un abbinamento. Negli altri file decide l'utente.
+            mapping = loaded.mapNotNull { it.qif }.flatMap { q ->
+                planImport(q.table, book.categories(), emptyList(), false, true, categoryAliases()).unmatched
+            }.associate { it.key to (guessCategory(it.name, it.income, book.categories(), categoryAliases()) ?: "") }
+            failed = results.filter { it.second.first == null }.map { (name, r) -> if (uris.size > 1) "$name: ${r.second}" else r.second } +
+                listOfNotNull(app.t("im.tooMany").takeIf { uris.size > MAX_IMPORT_FILES })
+            files = loaded
         }
     }
 
-    val qif = sheets.getOrNull(index)?.qif
-    val table = if (accountNotes && qif != null) remember(qif) { qif.withAccountNotes() } else sheets.getOrNull(index)?.table
-    val plan = remember(table, monthFirst, create, mapping, app.rev) {
-        table?.let {
-            planImport(it, book.categories(), book.transactions(), monthFirst, create, categoryAliases(), mapping)
-        }
+    val accounts = remember(app.rev) { book.accounts() }
+    val plans: Map<Int, ImportPlan> = remember(files, create, mapping, app.rev) {
+        val usable = files.filter { it.sheets[it.sheet].table != null }
+        val done = planFiles(
+            usable.map { f ->
+                val q = f.qif
+                ImportFile(if (q != null && f.accountNotes) q.withAccountNotes() else f.sheets[f.sheet].table!!, f.monthFirst) { f.accounts[q?.accounts?.getOrNull(it) ?: ""] }
+            },
+            book.categories(), book.transactions(), create, categoryAliases(), mapping, accounts.map { it.id }.toSet(),
+        )
+        usable.map { it.id }.zip(done).toMap()
     }
 
     Card {
         H2(app.t("im.title"))
-        Muted(app.t("im.help"))
+        Muted(app.t("im.help") + " " + app.t("im.multi"))
         Btn(app.t("im.file")) { pick.launch(arrayOf("*/*")) }
-        if (sheets.size > 1) Select(app.t("im.sheet"), sheets.mapIndexed { i, s -> i to s.name.ifEmpty { "${app.t("im.sheet")} ${i + 1}" } }, index) { index = it }
-        if (sheets.isNotEmpty() && table == null) ErrorText(app.t("im.noColumnsSheet"))
-        if (plan != null) {
-            Select(app.t("im.dateOrder"), listOf(false to app.t("im.dmy"), true to app.t("im.mdy")), monthFirst) { monthFirst = it }
+        for (x in failed) ErrorText(x)
+        for (f in files) key(f.id) {
+            FileOptions(
+                app, f, plans[f.id], accounts, skip, heading = files.size > 1 || failed.isNotEmpty(),
+                onChange = { new -> files = files.map { if (it.id == new.id) new else it } },
+                onRemove = { files = files.filter { it.id != f.id } },
+            )
+        }
+        if (plans.isNotEmpty()) {
+            val items = plans.values.flatMap { it.items }
+            val unmatched = allUnmatched(plans.values.toList())
             Select(app.t("im.unknown"), listOf(true to app.t("im.u.create"), false to app.t("im.u.fallback")), create) { create = it }
             Row(Modifier.clickable { skip = !skip }, verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(skip, { skip = it })
                 Small(app.t("im.skipDup"))
             }
-            qif?.accountName?.let { name ->
-                Row(Modifier.clickable { accountNotes = !accountNotes }, verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(accountNotes, { accountNotes = it })
-                    Small(app.t("im.accountNote", "name" to name))
-                }
-            }
-            if (plan.unmatched.isNotEmpty()) {
+            if (unmatched.isNotEmpty()) {
                 H3(app.t("im.map"))
                 Muted(app.t("im.map.help"))
-                for (u in plan.unmatched) key(u.key) {
+                for (u in unmatched) key(u.key) {
                     val default = if (create && u.name.length <= 40) app.t("im.map.create", "name" to u.name) else app.t("im.map.other")
                     val options = listOf("" to default) + book.categories().filter { it.fits(u.income) }.map { it.id to app.categoryName(it) }
                     Select("${u.name} (${u.count})", options, mapping[u.key] ?: "") { mapping = mapping + (u.key to it) }
                 }
             }
-            if (qif != null) {
-                if (qif.zero > 0) Muted(app.t("im.q.zero", "n" to qif.zero))
-                if (qif.transfers > 0) Muted(app.t("im.q.transfers", "n" to qif.transfers))
-                if (qif.investments > 0) Muted(app.t("im.q.invest", "n" to qif.investments))
-            }
-            val chosen = plan.items.filter { !(skip && it.duplicate) }
-            val dups = plan.items.count { it.duplicate }
+            val chosen = items.filter { !(skip && it.duplicate) }
+            val dups = items.count { it.duplicate }
+            val created = categoriesToCreate(chosen).size
             var summary = app.t("im.summary", "n" to chosen.size)
             if (skip && dups > 0) summary += app.t("im.summaryDup", "d" to dups)
-            if (plan.newCategories.size == 1) summary += app.t("im.summaryNew1")
-            else if (plan.newCategories.size > 1) summary += app.t("im.summaryNew", "c" to plan.newCategories.size)
+            if (created == 1) summary += app.t("im.summaryNew1")
+            else if (created > 1) summary += app.t("im.summaryNew", "c" to created)
             H3(summary)
-            if (plan.truncated) ErrorText(app.t("im.truncated"))
-            if (plan.errors.isNotEmpty()) {
-                ErrorText(if (plan.errors.size == 1) app.t("im.errors1") else app.t("im.errors", "n" to plan.errors.size))
-                for ((line, code) in plan.errors.take(8)) {
-                    val key = "im.e.$code"
-                    val reason = if (key in IT) app.t(key) else app.t("im.e.category-kind")
-                    Muted(app.t("im.line", "line" to line, "reason" to reason))
-                }
-                if (plan.errors.size > 8) Muted(app.t("im.moreErrors", "n" to plan.errors.size - 8))
-            }
             if (chosen.isNotEmpty()) {
                 H3(app.t("im.sample"))
                 val categories = book.categories().associateBy { it.id }
@@ -263,10 +282,12 @@ fun ImportPanel(app: AppState) {
                 }
                 Btn(app.t("im.confirm", "n" to chosen.size), primary = true) {
                     message = try {
-                        val (next, added) = commitImport(book, plan, skip)
+                        val (next, added, receipt) = commitImport(book, items, skip)
                         app.replace(next)
-                        sheets = emptyList()
-                        if (added == 0) app.t("im.nothing") else app.t("im.done", "n" to added)
+                        app.rememberImport(receipt)
+                        files = emptyList()
+                        failed = emptyList()
+                        app.t("im.done", "n" to added)
                     } catch (e: BookException) {
                         app.errorText(e)
                     }
@@ -274,5 +295,79 @@ fun ImportPanel(app: AppState) {
             }
         }
         if (message.isNotEmpty()) Small(message, C.accentInk)
+        val last = app.lastImport
+        if (last != null && files.isEmpty()) {
+            val (untouched, edited) = remember(last, app.rev) { book.importedBy(last) }
+            if (untouched > 0) {
+                val day = Instant.ofEpochMilli(last.from.substringBefore('-').toLongOrNull() ?: 0).atZone(ZoneId.systemDefault()).toLocalDate()
+                Muted(app.t("im.last", "date" to app.dateLabel(day)))
+                Btn(app.t("im.undo")) { confirmUndo = true }
+                if (confirmUndo) Confirm(
+                    app, app.t("im.undoConfirm", "n" to untouched) + if (edited > 0) app.t("im.undoKept", "k" to edited) else "", { confirmUndo = false },
+                ) {
+                    confirmUndo = false
+                    var n = 0
+                    val problem = app.edit { n = it.undoImport(last) }
+                    if (problem == null) app.rememberImport(null)
+                    message = problem ?: app.t("im.undone", "n" to n)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FileOptions(
+    app: AppState, file: Loaded, plan: ImportPlan?, accounts: List<Account>, skip: Boolean,
+    /** Nome del file, conteggio e "Togli": solo quando i file sono più di uno. */
+    heading: Boolean,
+    onChange: (Loaded) -> Unit, onRemove: () -> Unit,
+) {
+    val entering = plan?.items.orEmpty().filter { !(skip && it.duplicate) }
+    val qif = file.qif
+    if (heading) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f)) {
+            H3(file.name)
+            if (plan != null) {
+                val dups = plan.items.count { it.duplicate }
+                Muted(app.t("im.count", "n" to entering.size) + if (skip && dups > 0) app.t("im.summaryDup", "d" to dups) else "")
+            }
+        }
+        Btn(app.t("im.remove"), small = true, onClick = onRemove)
+    }
+    if (file.sheets.size > 1) Select(app.t("im.sheet"), file.sheets.mapIndexed { i, s -> i to s.name.ifEmpty { "${app.t("im.sheet")} ${i + 1}" } }, file.sheet) { onChange(file.copy(sheet = it)) }
+    if (plan == null) {
+        ErrorText(app.t("im.noColumnsSheet"))
+        return
+    }
+    if (accounts.isNotEmpty()) for ((name, id) in file.accounts) key(name) {
+        val label = if (file.accounts.size == 1) app.t("ac.account") else if (name.isEmpty()) app.t("im.accountOther") else app.t("im.accountOf", "name" to name)
+        Select(label, listOf<Pair<String?, String>>(null to app.t("ac.none")) + accounts.map { it.id to it.name }, id) { onChange(file.copy(accounts = file.accounts + (name to it))) }
+    }
+    for (a in accounts) {
+        val n = entering.count { it.input.accountId == a.id && it.input.date < a.since }
+        if (n > 0) Muted(app.t("im.before", "name" to a.name, "date" to app.dateLabel(a.since), "n" to n))
+    }
+    Select(app.t("im.dateOrder"), listOf(false to app.t("im.dmy"), true to app.t("im.mdy")), file.monthFirst) { onChange(file.copy(monthFirst = it)) }
+    qif?.accountName?.let { name ->
+        Row(Modifier.clickable { onChange(file.copy(accountNotes = !file.accountNotes)) }, verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(file.accountNotes, { onChange(file.copy(accountNotes = it)) })
+            Small(app.t("im.accountNote", "name" to name))
+        }
+    }
+    if (qif != null) {
+        if (qif.zero > 0) Muted(app.t("im.q.zero", "n" to qif.zero))
+        if (qif.transfers > 0) Muted(app.t("im.q.transfers", "n" to qif.transfers))
+        if (qif.investments > 0) Muted(app.t("im.q.invest", "n" to qif.investments))
+    }
+    if (plan.truncated) ErrorText(app.t("im.truncated"))
+    if (plan.errors.isNotEmpty()) {
+        ErrorText(if (plan.errors.size == 1) app.t("im.errors1") else app.t("im.errors", "n" to plan.errors.size))
+        for ((line, code) in plan.errors.take(8)) {
+            val key = "im.e.$code"
+            val reason = if (key in IT) app.t(key) else app.t("im.e.category-kind")
+            Muted(app.t("im.line", "line" to line, "reason" to reason))
+        }
+        if (plan.errors.size > 8) Muted(app.t("im.moreErrors", "n" to plan.errors.size - 8))
     }
 }
