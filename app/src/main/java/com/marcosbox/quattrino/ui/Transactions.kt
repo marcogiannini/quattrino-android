@@ -42,6 +42,9 @@ fun TxRow(app: AppState, tx: Tx, category: Category?, onClick: () -> Unit) {
     Divider1()
 }
 
+/** Righe mostrate alla volta: la ricerca su tutto lo storico può trovarne migliaia. */
+private const val PAGE = 100
+
 @Composable
 fun Transactions(app: AppState, month: YearMonth, onMonth: (YearMonth) -> Unit, onEdit: (Tx) -> Unit) {
     val book = app.book ?: return
@@ -49,36 +52,64 @@ fun Transactions(app: AppState, month: YearMonth, onMonth: (YearMonth) -> Unit, 
     val txs = remember(rev) { book.transactions() }
     val categories = remember(rev) { book.categories() }
     val byId = remember(rev) { categories.associateBy { it.id } }
+    val accounts = remember(rev) { book.accounts() }
+    val people = remember(rev) { book.personIds() }
     var type by remember { mutableStateOf("all") }
     var cat by remember { mutableStateOf("all") }
     var pay by remember { mutableStateOf("all") }
     var who by remember { mutableStateOf("all") }
-    val known = remember(rev) { book.personIds() }
+    var acc by remember { mutableStateOf("all") }
     var q by remember { mutableStateOf("") }
+    var open by remember { mutableStateOf(false) }
+    val needle = q.trim().lowercase(app.locale)
+    val searching = needle.isNotEmpty()
+    val active = listOf(type, cat, pay, who, acc).count { it != "all" }
 
     H1(app.t("tx.title"))
-    MonthNav(app, month, onMonth)
-    Field(app.t("tx.searchPh"), q, { q = it })
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Select(null, listOf("all" to app.t("tx.all"), "expense" to app.t("common.expenses"), "income" to app.t("common.income")), type, Modifier.weight(1f)) { type = it }
-        Select(null, listOf("all" to app.t("tx.allPay")) + PAYMENTS.map { it to app.paymentName(it) } + ("none" to app.t("sheet.payNone")), pay, Modifier.weight(1.3f)) { pay = it }
+    if (searching) Muted(app.t("tx.searchAll")) else MonthNav(app, month, onMonth)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Field(app.t("tx.searchPh"), q, { q = it }, Modifier.weight(1f))
+        Chip(app.t("tx.filters") + if (active > 0) " ($active)" else "", active > 0) { open = !open }
     }
-    Select(null, listOf("all" to app.t("tx.allCats")) + categories.map { it.id to app.categoryName(it) }, cat) { cat = it }
-    if (app.hasPeople) Select(null, listOf("all" to app.t("pe.all")) + app.personOptions() + ("none" to app.t("pe.none")), who) { who = it }
+    if (open) Card {
+        Select(app.t("tx.type"), listOf("all" to app.t("tx.all"), "expense" to app.t("common.expenses"), "income" to app.t("common.income")), type) { type = it }
+        Select(app.t("tx.category"), listOf("all" to app.t("tx.allCats")) + categories.map { it.id to app.categoryName(it) }, cat) { cat = it }
+        Select(app.t("tx.payment"), listOf("all" to app.t("tx.allPay")) + PAYMENTS.map { it to app.paymentName(it) } + ("none" to app.t("sheet.payNone")), pay) { pay = it }
+        if (accounts.isNotEmpty()) Select(app.t("ac.account"), listOf("all" to app.t("ac.all")) + accounts.map { it.id to it.name } + ("none" to app.t("ac.none")), acc) { acc = it }
+        if (app.hasPeople) Select(app.t("pe.person"), listOf("all" to app.t("pe.all")) + app.personOptions() + ("none" to app.t("pe.none")), who) { who = it }
+        if (active > 0) Btn(app.t("tx.resetFilters")) {
+            type = "all"; cat = "all"; pay = "all"; who = "all"; acc = "all"
+        }
+    }
 
-    val needle = q.trim().lowercase(app.locale)
-    val rows = txs.filter { x ->
-        YearMonth.from(x.date) == month &&
-            (type == "all" || x.income == (type == "income")) &&
-            (cat == "all" || x.categoryId == cat) &&
-            (pay == "all" || if (pay == "none") x.payment == null else x.payment == pay) &&
-            (who == "all" || if (who == "none") x.personId !in known else x.personId == who) &&
-            (needle.isEmpty() || needle in x.note.lowercase(app.locale) || needle in app.categoryName(byId[x.categoryId]).lowercase(app.locale))
+    // Con una ricerca si guarda tutto lo storico, non solo il mese mostrato.
+    val rows = remember(rev, month, type, cat, pay, who, acc, needle, app.lang) {
+        txs.filter { x ->
+            (searching || YearMonth.from(x.date) == month) &&
+                (type == "all" || x.income == (type == "income")) &&
+                (cat == "all" || x.categoryId == cat) &&
+                (pay == "all" || if (pay == "none") x.payment == null else x.payment == pay) &&
+                (who == "all" || if (who == "none") x.personId !in people else x.personId == who) &&
+                (acc == "all" || if (acc == "none") accounts.none { it.id == x.accountId } else x.accountId == acc) &&
+                (!searching || needle in x.note.lowercase(app.locale) || needle in app.categoryName(byId[x.categoryId]).lowercase(app.locale))
+        }
     }
+    // Cambiando mese, ricerca o filtri si riparte dall'inizio dell'elenco.
+    var limit by remember(month, type, cat, pay, who, acc, needle) { mutableIntStateOf(PAGE) }
     if (rows.isEmpty()) Muted(app.t("tx.empty"))
-    else Muted(if (rows.size == 1) app.t("tx.count1") else app.t("tx.count", "n" to rows.size))
-    for ((date, day) in rows.groupBy { it.date }) Column {
-        H3(app.dayLabel(date).replaceFirstChar { it.titlecase(app.locale) })
+    else {
+        var line = if (rows.size == 1) app.t("tx.count1") else app.t("tx.count", "n" to rows.size)
+        if (searching || active > 0) {
+            val income = rows.filter { it.income }.sumOf { it.cents }
+            val expense = rows.filter { !it.income }.sumOf { it.cents }
+            if (income > 0) line += " · +" + app.money(income)
+            if (expense > 0) line += " · −" + app.money(expense)
+        }
+        Muted(line)
+    }
+    for ((date, day) in rows.take(limit).groupBy { it.date }) Column {
+        H3(if (searching) app.dateLabel(date) else app.dayLabel(date).replaceFirstChar { it.titlecase(app.locale) })
         for (x in day) TxRow(app, x, byId[x.categoryId]) { onEdit(x) }
     }
+    if (rows.size > limit) Btn(app.t("tx.more")) { limit += PAGE }
 }

@@ -29,6 +29,17 @@ class YearsTest {
         assertTrue(yearRows(gap, history(gap), today).all { it.change == null && !it.previousPartial })
     }
 
+    @Test fun averageForBudget() {
+        val m = listOf(tx("2026-08-10", 9000), tx("2026-09-10", 10050), tx("2026-10-10", 5000, "cat-svago"), tx("2026-10-10", 99900, "cat-stipendio", true), tx("2026-11-05", 70000))
+        val day = LocalDate.of(2026, 11, 15)
+        assertEquals(6400L, averageSpend(m, "cat-casa", day))
+        assertEquals(8100L, averageSpend(m, null, day))
+        assertEquals(9000L, averageSpend(m, "cat-casa", LocalDate.of(2026, 9, 15)))
+        assertNull(averageSpend(m, "cat-animali", day))
+        assertNull(averageSpend(emptyList(), null, day))
+        assertNull(averageSpend(m, null, LocalDate.of(2026, 8, 20)))
+    }
+
     @Test fun samePeriod() {
         assertEquals(listOf(2026, 2025), defaultYears(h, today))
         assertEquals(listOf(2025, 2024), defaultYears(h, LocalDate.of(2025, 2, 1)))
