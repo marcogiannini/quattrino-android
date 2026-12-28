@@ -121,37 +121,45 @@ def until(label):
         if any(x.get("text") == label for x in nodes()): return
         swipe()
     raise SystemExit(f"non trovo scorrendo «{label}»")
+
+def dump(tag):
+    LOG.append(tag + " " + repr([x.get("text") or x.get("content-desc") for x in nodes() if x.get("text") or x.get("content-desc")]))
+LOG = []
+def push(name, body):
+    open(name, "w").write(body)
+    subprocess.run(["adb", "push", name, "/sdcard/Download/" + name], check=True, capture_output=True)
+    sh("content", "call", "--uri", "content://media", "--method", "scan_file", "--arg", "/sdcard/Download/" + name, check=False)
+def box(label):
+    found = [x for x in nodes() if (x.get("text") or "") == label]
+    if not found: raise SystemExit(f"non trovo «{label}»")
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", found[-1].get("bounds")))
+    return str((x1 + x2) // 2), str((y1 + y2) // 2)
+D = lambda n: (TODAY - dt.timedelta(days=n)).strftime("%d/%m/%Y")
+ACC = LANGS["it-IT"]["account"]
 try:
-    # Primo avvio: tutorial completo.
-    sh("pm", "clear", PKG); start()
-    seen = {x.get("text") for x in nodes()}
-    w = t if t["tut.next"] in seen else texts("en")
-    for _ in range(3): tap(w["tut.next"])
-    shot("persone/1-tutorial")
-    # Chi aveva già l'app: solo la novità.
-    install_data(demo("it-IT", LANGS["it-IT"])); start(); shot("persone/2-novita")
-    tap(t["tut.openPeople"]); time.sleep(1); shot("persone/3-persone")
-    tap(t["pe.add"]); time.sleep(1); type_in(t["pe.name"], "Marco"); shot("persone/4-nuova"); tap(t["common.save"])
-    time.sleep(1); shot("persone/5-aggiunta")
-    until(t["pe.meNone"]); tap(t["pe.meNone"]); shot("persone/6-menu"); tap("Marco"); time.sleep(1)
-    until(t["pe.assign"]); shot("persone/7-assegna")
-    sh("am", "force-stop", PKG); start()
-    assert not any(x.get("text") == t["tut.openPeople"] for x in nodes()), "la novità ricompare"
-    tap(t["app.add"]); time.sleep(1); swipe(); shot("persone/8-movimento")
-    # Dati con persone.
-    d = demo("it-IT", LANGS["it-IT"]); d["schema"] = 5
-    d["people"] = {k: dict(id=k, name=n, color=c, updatedAt="1790000000001-00000-demo0001") for k, n, c in [("per-a", "Marco", "#2f9e44"), ("per-b", "Anna", "#1c7ed6")]}
-    for i, x in enumerate(d["transactions"].values()):
-        who = ["per-a", "per-b", "shared", None][i % 4]
-        if who: x["personId"] = who
-    install_data(d, '<boolean name="newsPeople" value="true" />'); start()
-    tap(t["nav.tx"]); shot("persone/9-movimenti")
-    tap(t["pe.all"]); tap("Anna"); shot("persone/10-filtro")
-    tap(t["nav.stats"]); until(t["pe.stats"]); swipe(); shot("persone/11-statistiche")
-    crash = subprocess.run(["adb", "logcat", "-d", "-b", "crash"], capture_output=True, text=True).stdout
-    with open(f"{OUT}/persone/esito.txt", "w") as f: f.write("fine\ncrash:\n" + crash[-6000:])
+    push("uno.csv", f"Data;Importo;Nota\n{D(3)};-3,00;caffe\n{D(3)};-3,00;caffe\n{D(2)};-9,50;libro\n{D(400)};-20,00;vecchia\n")
+    push("due.csv", f"Data;Importo;Nota;Categoria\n{D(3)};-3,00;caffe;Bar\n{D(3)};-3,00;caffe;Bar\n{D(1)};-4,00;pane;Forno\n")
+    install_data(demo("it-IT", LANGS["it-IT"]), '<boolean name="newsPeople" value="true" />'); start()
+    tap(t["nav.settings"]); until(t["im.file"]); shot("importa/1-vuoto")
+    tap(t["im.file"]); time.sleep(4); shot("importa/2-selettore")
+    if not any(x.get("text") == "uno.csv" for x in nodes()):
+        tap("Show roots"); tap("Downloads"); time.sleep(2)
+    x, y = box("uno.csv"); sh("input", "swipe", x, y, x, y, "1200"); time.sleep(1)
+    x, y = box("due.csv"); sh("input", "tap", x, y); time.sleep(1); shot("importa/3-scelti"); dump("selettore")
+    for label in ("Select", "SELECT", "Open", "OPEN"):
+        if any(label in (n.get("text"), n.get("content-desc")) for n in nodes()):
+            tap(label); break
+    time.sleep(3); shot("importa/4-anteprima"); dump("anteprima")
+    until(t["ac.none"]); tap(t["ac.none"]); shot("importa/5-menu"); tap(ACC); time.sleep(1); shot("importa/6-conto")
+    until(t["ac.none"]); tap(t["ac.none"]); tap(ACC); time.sleep(1); shot("importa/7-conto2")
+    go = t["im.confirm"].replace("{n}", "5"); until(go); shot("importa/8-riepilogo"); tap(go); time.sleep(2)
+    sh("am", "force-stop", PKG); start(); tap(t["nav.tx"]); shot("importa/9-movimenti")
+    tap(t["nav.settings"]); until(t["im.undo"]); shot("importa/10-annulla"); tap(t["im.undo"]); time.sleep(1); shot("importa/11-conferma"); tap("OK"); time.sleep(2)
+    shot("importa/12-annullata")
+    assert any(x.get("text") == t["im.undone"].replace("{n}", "5") for x in nodes()), "annullamento"
+    result = "ok"
 except BaseException as e:
-    shot("persone/errore")
-    with open(OUT + "/persone/errore.txt", "w") as f:
-        f.write(repr(e) + "\n" + "\n".join(x.get("text") or "" for x in nodes()))
-        f.write(subprocess.run(["adb", "logcat", "-d", "-b", "crash"], capture_output=True, text=True).stdout[-6000:])
+    result = f"errore: {e!r}"; shot("importa/errore"); dump("errore")
+crash = sh("logcat", "-d", "-b", "crash", check=False)
+os.makedirs(OUT + "/importa", exist_ok=True)
+open(OUT + "/importa/esito.txt", "w").write("\n".join([result, *LOG]) + "\nCRASH:\n" + crash[-4000:])

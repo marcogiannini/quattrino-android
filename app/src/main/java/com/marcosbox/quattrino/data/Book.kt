@@ -160,6 +160,29 @@ class Book(private var snapshot: JSONObject, private val device: String, private
         return key
     }
 
+    /** Un istante dell'orologio logico, per ricordare quali movimenti vengono dopo. */
+    fun mark(): String = stamp()
+
+    private fun importedRecords(r: ImportReceipt): List<JSONObject> {
+        val node = r.from.substringAfterLast('-')
+        return records("transactions").filter { x -> x.getString("createdAt").let { it > r.from && it < r.to && it.substringAfterLast('-') == node } }
+    }
+
+    private val JSONObject.untouched get() = getString("createdAt") == getString("updatedAt")
+
+    /** Movimenti di un'importazione ancora presenti: quelli intatti, che si possono togliere, e quelli modificati dopo. */
+    fun importedBy(r: ImportReceipt): Pair<Int, Int> = importedRecords(r).partition { it.untouched }.let { (a, b) -> a.size to b.size }
+
+    /** Annulla un'importazione: toglie i movimenti non modificati e archivia le categorie che aveva creato e che restano vuote. */
+    fun undoImport(r: ImportReceipt): Int {
+        val gone = importedRecords(r).filter { it.untouched }
+        if (gone.isEmpty()) return 0
+        for (x in gone) put("transactions", x.put("deleted", true))
+        val used = (transactions().map { it.categoryId } + rules().map { it.categoryId } + budgets().mapNotNull { it.categoryId }).toSet()
+        for (c in categories()) if (c.id in r.categories && !c.archived && c.id !in used) setArchived(c.id, true)
+        return gone.size
+    }
+
     /** Spesa divisa: un movimento per parte. O entrano tutti, o nessuno. */
     fun saveSplit(parts: List<TxInput>) {
         val trial = copy()

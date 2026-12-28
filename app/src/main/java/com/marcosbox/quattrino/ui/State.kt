@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.marcosbox.quattrino.data.ImportReceipt
 import com.marcosbox.quattrino.data.Book
 import com.marcosbox.quattrino.data.BookException
 import com.marcosbox.quattrino.data.Category
@@ -114,6 +115,15 @@ class AppState(val storage: Storage, private val context: android.content.Contex
         persist()
         rev++
         sync.changed()
+    }
+
+    /** L'ultima importazione fatta da questo telefono: resta solo qui, non si sincronizza. */
+    var lastImport by mutableStateOf(ImportReceipt.decode(storage.prefs.getString("lastImport", null)))
+        private set
+
+    fun rememberImport(r: ImportReceipt?) {
+        lastImport = r
+        storage.prefs.edit().putString("lastImport", r?.encode()).apply()
     }
 
     /** Al primo avvio, finché non ci sono movimenti. */
