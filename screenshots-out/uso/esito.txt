@@ -1,3 +1,2 @@
-errore: SystemExit('non trovo «Scegli…»')
-['Budget', 'Mese precedente', 'Dicembre 2026 ▾', 'Mese successivo', 'I limiti sono mensili e si ripetono ogni mese. Contano solo le uscite.', 'Svago', 'Superato', 'Budget utilizzato al 211%', '126,60\xa0€ di 60,00\xa0€', 'oltre di 66,60\xa0€', 'Modifica', 'Rimuovi', 'Totale uscite', 'Superato', 'Budget utilizzato al 121%', '1.571,10\xa0€ di 1.300,00\xa0€', 'oltre di 271,10\xa0€', 'Modifica', 'Rimuovi', 'Alimentari', 'Superato', 'Budget utilizzato al 114%', '399,03\xa0€ di 350,00\xa0€', 'oltre di 49,03\xa0€', 'Aggiungi movimento', 'Panoramica', 'Movimenti', 'Statistiche', 'Budget', 'Impostazioni']
+ok
 CRASH:
