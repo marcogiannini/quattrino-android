@@ -230,16 +230,16 @@ fun Confirm(app: AppState, text: String, onNo: () -> Unit, onYes: () -> Unit) = 
 )
 
 @Composable
-fun MonthNav(app: AppState, month: YearMonth, onChange: (YearMonth) -> Unit) {
+fun MonthNav(app: AppState, month: YearMonth, onChange: (YearMonth) -> Unit, byYear: Boolean = false) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         @Composable
         fun arrow(icon: String, label: String, step: Long) = Box(
-            Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, C.lineStrong, RoundedCornerShape(12.dp)).clickable { onChange(month.plusMonths(step)) },
+            Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, C.lineStrong, RoundedCornerShape(12.dp)).clickable { onChange(month.plusMonths(if (byYear) step * 12 else step)) },
             contentAlignment = Alignment.Center,
         ) { Lucide(icon, 20.dp, C.text, label) }
-        arrow("chevron-left", app.t("common.prevMonth"), -1)
-        Text(app.monthLabel(month).replaceFirstChar { it.titlecase(app.locale) }, Modifier.weight(1f), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold, color = C.text)
-        arrow("chevron-right", app.t("common.nextMonth"), 1)
+        arrow("chevron-left", app.t(if (byYear) "common.prevYear" else "common.prevMonth"), -1)
+        Text(if (byYear) "${month.year}" else app.monthLabel(month).replaceFirstChar { it.titlecase(app.locale) }, Modifier.weight(1f), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold, color = C.text)
+        arrow("chevron-right", app.t(if (byYear) "common.nextYear" else "common.nextMonth"), 1)
     }
 }
 

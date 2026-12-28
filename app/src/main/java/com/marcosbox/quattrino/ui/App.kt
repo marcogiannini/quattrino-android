@@ -81,6 +81,7 @@ fun App(app: AppState) {
         Box(Modifier.weight(1f)) {
             key(tab) {
                 val scroll = rememberScrollState()
+                val scope = rememberCoroutineScope()
                 Column(
                     Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 96.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -103,7 +104,7 @@ fun App(app: AppState) {
                             openBill = { bill = true },
                         )
                         "tx" -> Transactions(app, month, { month = it }) { editor = EditorRequest(it) }
-                        "stats" -> Stats(app, month) { month = it }
+                        "stats" -> Stats(app, month, { scope.launch { scroll.scrollTo(0) } }) { month = it }
                         "budget" -> Budgets(app, month) { month = it }
                         else -> Settings(app, focus) { focus = null }
                     }

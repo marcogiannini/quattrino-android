@@ -21,12 +21,17 @@ import com.marcosbox.quattrino.data.*
 import java.time.YearMonth
 
 @Composable
-fun Stats(app: AppState, month: YearMonth, onMonth: (YearMonth) -> Unit) {
+fun Stats(app: AppState, month: YearMonth, toTop: () -> Unit, onMonth: (YearMonth) -> Unit) {
     val book = app.book ?: return
     val rev = app.rev
     val txs = remember(rev) { book.transactions() }
     val categories = remember(rev) { book.categories().associateBy { it.id } }
-    var period by remember { mutableStateOf("month") }
+    var chosen by remember { mutableStateOf("month") }
+    val past = remember(rev) { history(txs) }
+    // Con un anno solo non c'è niente da confrontare.
+    val several = past.years.size > 1
+    val period = if (chosen == "all" && !several) "year" else chosen
+    val byYear = period == "year" || period == "all"
     var income by remember { mutableStateOf(false) }
 
     val (from, to) = when (period) {
@@ -34,6 +39,7 @@ fun Stats(app: AppState, month: YearMonth, onMonth: (YearMonth) -> Unit) {
         "last6" -> month.minusMonths(5) to month
         "last12" -> month.minusMonths(11) to month
         "year" -> YearMonth.of(month.year, 1) to YearMonth.of(month.year, 12)
+        "all" -> YearMonth.of(past.years.first(), past.firstMonth) to YearMonth.of(past.years.last(), 12)
         else -> month to month
     }
     val a = from.atDay(1)
@@ -41,8 +47,8 @@ fun Stats(app: AppState, month: YearMonth, onMonth: (YearMonth) -> Unit) {
     val tot = totals(txs, a, b)
 
     H1(app.t("st.title"))
-    MonthNav(app, month, onMonth)
-    Select(app.t("st.period"), listOf("month", "last3", "last6", "last12", "year").map { it to app.t("st.p.$it") }, period) { period = it }
+    if (period != "all") MonthNav(app, month, onMonth, byYear = period == "year")
+    Select(app.t("st.period"), (listOf("month", "last3", "last6", "last12", "year") + if (several) listOf("all") else emptyList()).map { it to app.t("st.p.$it") }, period) { chosen = it }
     Muted(if (from == to) app.monthLabel(from) else "${app.monthLabel(from)} – ${app.monthLabel(to)}")
 
     Card {
@@ -50,7 +56,11 @@ fun Stats(app: AppState, month: YearMonth, onMonth: (YearMonth) -> Unit) {
         Line(app.t("common.expenses"), app.money(tot.expense))
         Line(app.t("st.diff"), app.money(tot.net))
     }
-    Card {
+    if (period == "all") AllYears(app, txs, past) { year ->
+        onMonth(YearMonth.of(year, month.monthValue))
+        chosen = "year"
+        toTop()
+    } else Card {
         H2(app.t("st.monthly"))
         // Con un solo mese il confronto mostra comunque gli ultimi sei mesi.
         MonthlyChart(app, if (period == "month") monthlySeries(txs, month.minusMonths(5), month) else monthlySeries(txs, from, to))
@@ -80,6 +90,11 @@ fun Stats(app: AppState, month: YearMonth, onMonth: (YearMonth) -> Unit) {
             val key = r.key
             ShareBar(app, key?.let(app::paymentName) ?: app.t("st.noPayment"), r.cents, r.share, C.accent) { Lucide(key?.let { PAYMENT_ICON[it] } ?: "ellipsis", 16.dp, C.text) }
         }
+    }
+
+    if (byYear) {
+        if (several) CompareYears(app, txs, categories, past)
+        return
     }
 
     // Riepilogo del mese e confronto con l'anno prima.
@@ -131,9 +146,18 @@ private fun ShareBar(app: AppState, name: String, cents: Long, share: Double, co
     }
 }
 
-/** Entrate e uscite per mese, barre affiancate. */
+class BarPoint(val label: String, val name: String, val totals: Totals)
+
+/** Entrate e uscite per mese. Con molti mesi l'anno non ci sta nelle etichette: il periodo è già scritto sopra. */
 @Composable
-private fun MonthlyChart(app: AppState, series: List<MonthPoint>) {
+private fun MonthlyChart(app: AppState, series: List<MonthPoint>) = BarsChart(app, series.map {
+    val name = app.monthLabel(it.month, true)
+    BarPoint(if (series.size > 6) it.month.month.getDisplayName(java.time.format.TextStyle.SHORT_STANDALONE, app.locale).removeSuffix(".") else name, name, it.totals)
+})
+
+/** Entrate e uscite, barre affiancate. */
+@Composable
+fun BarsChart(app: AppState, series: List<BarPoint>) {
     val p = C
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         for ((color, label) in listOf(p.accent to app.t("common.income"), p.text to app.t("common.expenses"))) {
@@ -144,14 +168,14 @@ private fun MonthlyChart(app: AppState, series: List<MonthPoint>) {
         }
     }
     val max = maxOf(1L, series.maxOfOrNull { maxOf(it.totals.income, it.totals.expense) } ?: 1L)
-    val summary = series.joinToString("; ") { app.t("st.chartPoint", "month" to app.monthLabel(it.month, true), "inc" to app.money(it.totals.income), "exp" to app.money(it.totals.expense)) }
+    val summary = series.joinToString("; ") { app.t("st.chartPoint", "month" to it.name, "inc" to app.money(it.totals.income), "exp" to app.money(it.totals.expense)) }
     Canvas(Modifier.fillMaxWidth().height(180.dp).semantics { contentDescription = summary }) {
         for (f in listOf(0f, 0.5f, 1f)) {
             val y = size.height - f * (size.height - 4.dp.toPx())
             drawLine(p.line, Offset(0f, y), Offset(size.width, y))
         }
         val group = size.width / maxOf(1, series.size)
-        val bar = minOf(22.dp.toPx(), group / 2.6f)
+        val bar = minOf((if (series.size <= 4) 34 else 22).dp.toPx(), group / 2.6f)
         series.forEachIndexed { i, point ->
             val center = group * i + group / 2
             fun draw(value: Long, x: Float, color: Color) {
@@ -162,11 +186,10 @@ private fun MonthlyChart(app: AppState, series: List<MonthPoint>) {
             draw(point.totals.expense, center + 1, p.text)
         }
     }
-    // Con molti mesi si scrive un'etichetta sì e una no.
     Row(Modifier.fillMaxWidth()) {
-        val step = if (series.size > 6) 2 else 1
+        val step = (series.size + 11) / 12
         series.chunked(step).forEach { chunk ->
-            Text(app.monthLabel(chunk.first().month, true), Modifier.weight(chunk.size.toFloat()), color = p.muted, fontSize = 10.sp, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+            Text(chunk.first().label, Modifier.weight(chunk.size.toFloat()), color = p.muted, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
         }
     }
 }
