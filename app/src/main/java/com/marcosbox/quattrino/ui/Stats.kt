@@ -47,7 +47,7 @@ fun Stats(app: AppState, month: YearMonth, toTop: () -> Unit, onMonth: (YearMont
     val tot = totals(txs, a, b)
 
     H1(app.t("st.title"))
-    if (period != "all") MonthNav(app, month, period == "year", onMonth)
+    if (period != "all") MonthNav(app, month, onMonth, byYear = period == "year")
     Select(app.t("st.period"), (listOf("month", "last3", "last6", "last12", "year") + if (several) listOf("all") else emptyList()).map { it to app.t("st.p.$it") }, period) { chosen = it }
     Muted(if (from == to) app.monthLabel(from) else "${app.monthLabel(from)} – ${app.monthLabel(to)}")
 

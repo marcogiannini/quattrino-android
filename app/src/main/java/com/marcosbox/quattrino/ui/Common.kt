@@ -230,7 +230,7 @@ fun Confirm(app: AppState, text: String, onNo: () -> Unit, onYes: () -> Unit) = 
 )
 
 @Composable
-fun MonthNav(app: AppState, month: YearMonth, byYear: Boolean = false, onChange: (YearMonth) -> Unit) {
+fun MonthNav(app: AppState, month: YearMonth, onChange: (YearMonth) -> Unit, byYear: Boolean = false) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         @Composable
         fun arrow(icon: String, label: String, step: Long) = Box(
