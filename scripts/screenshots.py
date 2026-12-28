@@ -122,44 +122,41 @@ def until(label):
         swipe()
     raise SystemExit(f"non trovo scorrendo «{label}»")
 
-def dump(tag):
-    LOG.append(tag + " " + repr([x.get("text") or x.get("content-desc") for x in nodes() if x.get("text") or x.get("content-desc")]))
 LOG = []
-def push(name, body):
-    open(name, "w").write(body)
-    subprocess.run(["adb", "push", name, "/sdcard/Download/" + name], check=True, capture_output=True)
-    sh("content", "call", "--uri", "content://media", "--method", "scan_file", "--arg", "/sdcard/Download/" + name, check=False)
-def box(label):
-    found = [x for x in nodes() if (x.get("text") or "") == label]
-    if not found: raise SystemExit(f"non trovo «{label}»")
-    x1, y1, x2, y2 = map(int, re.findall(r"\d+", found[-1].get("bounds")))
-    return str((x1 + x2) // 2), str((y1 + y2) // 2)
-D = lambda n: (TODAY - dt.timedelta(days=n)).strftime("%d/%m/%Y")
-ACC = LANGS["it-IT"]["account"]
+def back(label):
+    for _ in range(25):
+        if any(x.get("text") == label for x in nodes()): return
+        sh("input", "swipe", "540", "600", "540", "1500", "400"); time.sleep(1)
+    raise SystemExit(f"non trovo risalendo «{label}»")
+def years_data():
+    s = demo("it-IT", LANGS["it-IT"]); s["transactions"] = {}
+    k = 0
+    for y in (2023, 2024, 2025, 2026):
+        for m in range(1, 13):
+            if y == 2023 and m < 9: continue
+            for note, cat, cents, income in [("Stipendio", "stipendio", 185000, True), ("Affitto", "casa", 55000, False), ("Spesa", "alimentari", 36000, False), ("Benzina", "trasporti", 21000, False), ("Bolletta", "utenze", 19000 if m in (1, 2, 11, 12) else 9000, False), ("Cinema", "svago", 12000, False)]:
+                k += 1
+                c = cents if income else cents + (k * 7919 % 9000) - 300 * (y - 2023)
+                s["transactions"][f"t{k}"] = dict(id=f"t{k}", type="income" if income else "expense", amountCents=c, categoryId="cat-" + cat, date=f"{y}-{m:02d}-10", note=note, createdAt=f"{1790000000000 + k:013d}-00000-demo0001", updatedAt=f"{1790000000000 + k:013d}-00000-demo0001")
+    return s
+NEWS = '<boolean name="newsPeople" value="true" />'
 try:
-    push("uno.csv", f"Data;Importo;Nota\n{D(3)};-3,00;caffe\n{D(3)};-3,00;caffe\n{D(2)};-9,50;libro\n{D(400)};-20,00;vecchia\n")
-    push("due.csv", f"Data;Importo;Nota;Categoria\n{D(3)};-3,00;caffe;Bar\n{D(3)};-3,00;caffe;Bar\n{D(1)};-4,00;pane;Forno\n")
-    install_data(demo("it-IT", LANGS["it-IT"]), '<boolean name="newsPeople" value="true" />'); start()
-    tap(t["nav.settings"]); until(t["im.file"]); shot("importa/1-vuoto")
-    tap(t["im.file"]); time.sleep(4); shot("importa/2-selettore")
-    if not any(x.get("text") == "uno.csv" for x in nodes()):
-        tap("Show roots"); tap("Downloads"); time.sleep(2)
-    x, y = box("uno.csv"); sh("input", "swipe", x, y, x, y, "1200"); time.sleep(1)
-    x, y = box("due.csv"); sh("input", "tap", x, y); time.sleep(1); shot("importa/3-scelti"); dump("selettore")
-    for label in ("Select", "SELECT", "Open", "OPEN"):
-        if any(label in (n.get("text"), n.get("content-desc")) for n in nodes()):
-            tap(label); break
-    time.sleep(3); shot("importa/4-anteprima"); dump("anteprima")
-    until(t["ac.none"]); tap(t["ac.none"]); shot("importa/5-menu"); tap(ACC); time.sleep(1); shot("importa/6-conto")
-    until(t["ac.none"]); tap(t["ac.none"]); tap(ACC); time.sleep(1); shot("importa/7-conto2")
-    go = t["im.confirm"].replace("{n}", "5"); until(go); shot("importa/8-riepilogo"); tap(go); time.sleep(2)
-    sh("am", "force-stop", PKG); start(); tap(t["nav.tx"]); shot("importa/9-movimenti")
-    tap(t["nav.settings"]); until(t["im.undo"]); shot("importa/10-annulla"); tap(t["im.undo"]); time.sleep(1); shot("importa/11-conferma"); tap("OK"); time.sleep(2)
-    shot("importa/12-annullata")
-    assert any(x.get("text") == t["im.undone"].replace("{n}", "5") for x in nodes()), "annullamento"
+    install_data(demo("it-IT", LANGS["it-IT"]), NEWS); start(); tap(t["nav.stats"]); tap(t["st.p.month"]); time.sleep(1)
+    assert not any(x.get("text") == t["st.p.all"] for x in nodes()), "voce visibile con un anno solo"
+    install_data(years_data(), NEWS); start(); tap(t["nav.stats"]); shot("anni/0-mese")
+    tap(t["st.p.month"]); time.sleep(1); tap(t["st.p.all"]); time.sleep(2); shot("anni/1-tutti")
+    until(t["st.yearList"]); swipe(); shot("anni/2-elenco")
+    back("2025"); tap("2025"); time.sleep(2); shot("anni/3-anno")
+    assert any(x.get("text") == "2025" for x in nodes()) and any(x.get("text") == t["st.title"] for x in nodes()), "anno non aperto dall'inizio"
+    tap(t["common.nextYear"]); assert any(x.get("text") == "2026" for x in nodes()), "freccia"
+    until(t["cy.title"]); swipe(); shot("anni/4-confronto"); back("2024"); tap("2024"); shot("anni/5-tre")
+    until(t["cy.changed"]); swipe(); shot("anni/6-categorie")
+    until("Utenze"); tap("Utenze"); time.sleep(2); shot("anni/7-utenze")
+    until(t["cy.months"]); tap(t["cy.months"]); time.sleep(1); swipe(); shot("anni/8-mesi")
+    back("2023"); tap("2023"); time.sleep(1); shot("anni/9-quattro")
     result = "ok"
 except BaseException as e:
-    result = f"errore: {e!r}"; shot("importa/errore"); dump("errore")
+    result = f"errore: {e!r}"; shot("anni/errore"); LOG.append(repr([x.get("text") or x.get("content-desc") for x in nodes() if x.get("text") or x.get("content-desc")]))
 crash = sh("logcat", "-d", "-b", "crash", check=False)
-os.makedirs(OUT + "/importa", exist_ok=True)
-open(OUT + "/importa/esito.txt", "w").write("\n".join([result, *LOG]) + "\nCRASH:\n" + crash[-4000:])
+os.makedirs(OUT + "/anni", exist_ok=True)
+open(OUT + "/anni/esito.txt", "w").write("\n".join([result, *LOG]) + "\nCRASH:\n" + crash[-4000:])
