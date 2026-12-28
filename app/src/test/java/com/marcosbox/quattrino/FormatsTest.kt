@@ -15,7 +15,8 @@ class FormatsTest {
         b.save(null, TxInput(false, 123456, "cat-casa", LocalDate.parse("2026-01-31"), "Più  spazi & <tag> \"virgolette\" €", "transfer"))
         b.save(null, TxInput(true, 5, "cat-stipendio", LocalDate.parse("2026-02-28")))
         b.save(null, TxInput(false, 2790, "cat-telefono", LocalDate.parse("2024-02-29"), "=1+1"))
-        for (data in listOf(toXls(table(b)), toOdf(table(b), false), toOdf(table(b), true))) {
+        val xlsx = toXlsx(b.transactions(), "Data;Tipo;Categoria;Importo;Pagamento;Nota", "Entrata", "Uscita", { names.getValue(it) }, { "Bonifico" })
+        for (data in listOf(xlsx, toXls(table(b)), toOdf(table(b), false), toOdf(table(b), true))) {
             val plan = planImport(readImportFile(data).single().table!!, b.categories(), b.transactions(), false, true)
             assertEquals(emptyList<Any>(), plan.errors)
             assertEquals(listOf(2790L, 123456L, 5L), plan.items.map { it.input.cents })
