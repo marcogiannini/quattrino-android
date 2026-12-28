@@ -24,45 +24,89 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
+/** Le sezioni delle impostazioni, con la loro icona. */
+private val SECTIONS = listOf(
+    "accounts" to "wallet", "categories" to "tag", "data" to "package", "sync" to "cloud",
+    "security" to "shield-check", "general" to "settings", "about" to "ellipsis",
+)
+
+/** Un menu di sezioni; `section` nullo = il menu. `focus` = "people" si ferma sulle persone. */
 @Composable
-fun Settings(app: AppState, focus: String?, onFocused: () -> Unit) {
-    val accounts = remember { BringIntoViewRequester() }
+fun Settings(app: AppState, section: String?, onSection: (String?) -> Unit, focus: String?, onFocused: () -> Unit) {
+    if (section == null) {
+        H1(app.t("se.title"))
+        Card {
+            SECTIONS.forEachIndexed { i, (id, icon) ->
+                if (i > 0) Divider1()
+                Row(
+                    Modifier.fillMaxWidth().clickable { onSection(id) }.padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Lucide(icon, 22.dp, C.text)
+                    Column(Modifier.weight(1f)) {
+                        Text(app.t("se.s.$id"), color = C.text, fontWeight = FontWeight.Bold)
+                        Muted(app.t("se.d.$id"))
+                    }
+                    Lucide("chevron-right", 20.dp, C.muted)
+                }
+            }
+        }
+        return
+    }
     val people = remember { BringIntoViewRequester() }
-    val backup = remember { BringIntoViewRequester() }
-    val sync = remember { BringIntoViewRequester() }
     LaunchedEffect(focus) {
-        if (focus != null) {
+        if (focus == "people") {
             delay(100)
-            (if (focus == "backup") backup else if (focus == "sync") sync else if (focus == "people") people else accounts).bringIntoView()
-            onFocused()
+            people.bringIntoView()
+        }
+        if (focus != null) onFocused()
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(48.dp).clickable { onSection(null) }, contentAlignment = Alignment.Center) { Lucide("chevron-left", 24.dp, C.text, app.t("common.back")) }
+        H2(app.t("se.s.$section"))
+    }
+    when (section) {
+        "general" -> GeneralPanel(app)
+        "accounts" -> {
+            AccountsPanel(app)
+            Box(Modifier.bringIntoViewRequester(people)) { PeoplePanel(app) }
+        }
+        "categories" -> {
+            RecurringPanel(app)
+            AlertsPanel(app)
+            CategoriesPanel(app)
+        }
+        "sync" -> {
+            SyncPanel(app)
+            HistoryPanel(app)
+        }
+        "data" -> {
+            BackupPanel(app)
+            ImportPanel(app)
+            DuplicatesPanel(app)
+        }
+        "security" -> {
+            LockPanel(app)
+            GuardPanel(app)
+        }
+        else -> {
+            AboutCard(app)
+            Btn(app.t("tut.again")) { app.tutorial = true }
+            Muted(app.t("se.footer", "version" to BuildConfig.VERSION_NAME, "id" to app.storage.device))
         }
     }
-    H1(app.t("se.title"))
-    Card {
-        H2(app.t("se.language"))
-        Muted(app.t("se.languageHelp").substringBefore(". ") + ".")
-        Select(null, LANGUAGES, LANGUAGES.first { it.first.startsWith(app.lang) }.first) { l -> app.edit { it.updateSettings(locale = l) } }
-        H2(app.t("set.theme"))
-        Segmented(listOf("dark", "light", "auto").map { it to app.t("theme.$it") }, app.theme) { app.chooseTheme(it) }
-        H2(app.t("se.currency"))
-        Muted(app.t("se.currencyHelp"))
-        Select(null, listOf("EUR", "USD", "GBP", "CHF").map { it to it }, app.currency) { c -> app.edit { it.updateSettings(currency = c) } }
-    }
-    LockPanel(app)
-    GuardPanel(app)
-    AlertsPanel(app)
-    Box(Modifier.bringIntoViewRequester(people)) { PeoplePanel(app) }
-    Box(Modifier.bringIntoViewRequester(accounts)) { AccountsPanel(app) }
-    RecurringPanel(app)
-    CategoriesPanel(app)
-    Box(Modifier.bringIntoViewRequester(sync)) { SyncPanel(app) }
-    HistoryPanel(app)
-    Box(Modifier.bringIntoViewRequester(backup)) { BackupPanel(app) }
-    DuplicatesPanel(app)
-    ImportPanel(app)
-    AboutCard(app)
-    Btn(app.t("tut.again")) { app.tutorial = true }
-    Muted(app.t("se.footer", "version" to BuildConfig.VERSION_NAME, "id" to app.storage.device))
+}
+
+@Composable
+private fun GeneralPanel(app: AppState) = Card {
+    H2(app.t("se.language"))
+    Muted(app.t("se.languageHelp").substringBefore(". ") + ".")
+    Select(null, LANGUAGES, LANGUAGES.first { it.first.startsWith(app.lang) }.first) { l -> app.edit { it.updateSettings(locale = l) } }
+    H2(app.t("set.theme"))
+    Segmented(listOf("dark", "light", "auto").map { it to app.t("theme.$it") }, app.theme) { app.chooseTheme(it) }
+    H2(app.t("se.currency"))
+    Muted(app.t("se.currencyHelp"))
+    Select(null, listOf("EUR", "USD", "GBP", "CHF").map { it to it }, app.currency) { c -> app.edit { it.updateSettings(currency = c) } }
 }
 
 @Composable

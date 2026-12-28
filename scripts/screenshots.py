@@ -140,23 +140,30 @@ def years_data():
                 s["transactions"][f"t{k}"] = dict(id=f"t{k}", type="income" if income else "expense", amountCents=c, categoryId="cat-" + cat, date=f"{y}-{m:02d}-10", note=note, createdAt=f"{1790000000000 + k:013d}-00000-demo0001", updatedAt=f"{1790000000000 + k:013d}-00000-demo0001")
     return s
 NEWS = '<boolean name="newsPeople" value="true" />'
+def has(x): return any((n.get("text") or "").startswith(x) or n.get("content-desc") == x for n in nodes())
 try:
-    install_data(demo("it-IT", LANGS["it-IT"]), NEWS); start(); tap(t["nav.stats"]); tap(t["st.p.month"]); time.sleep(1)
-    assert not any(x.get("text") == t["st.p.all"] for x in nodes()), "voce visibile con un anno solo"
-    install_data(years_data(), NEWS); start(); tap(t["nav.stats"]); shot("anni/0-mese")
-    tap(t["st.p.month"]); time.sleep(1); tap(t["st.p.all"]); time.sleep(2); shot("anni/1-tutti")
-    until(t["st.yearList"]); swipe(); shot("anni/2-elenco")
-    back("2025"); tap("2025"); time.sleep(2); shot("anni/3-anno")
-    assert any(x.get("text") == "2025" for x in nodes()) and any(x.get("text") == t["st.title"] for x in nodes()), "anno non aperto dall'inizio"
-    tap(t["common.nextYear"]); assert any(x.get("text") == "2026" for x in nodes()), "freccia"
-    until(t["cy.title"]); swipe(); shot("anni/4-confronto"); back("2024"); tap("2024"); shot("anni/5-tre")
-    until(t["cy.changed"]); swipe(); shot("anni/6-categorie")
-    until("Utenze"); tap("Utenze"); time.sleep(2); shot("anni/7-utenze")
-    until(t["cy.months"]); tap(t["cy.months"]); time.sleep(1); swipe(); shot("anni/8-mesi")
-    back("2023"); tap("2023"); time.sleep(1); shot("anni/9-quattro")
+    # Guida iniziale.
+    empty = demo("it-IT", LANGS["it-IT"])
+    for k in ["transactions", "budgets", "recurring", "accounts", "goals"]: empty[k] = {}
+    install_data(empty, NEWS); start(); assert has(t["gd.title"]), "guida"; shot("uso/1-guida")
+    tap(t["gd.account"]); assert has(t["se.s.accounts"]) and has(t["ac.add"]), "sezione conti"
+    sh("input", "keyevent", "4"); time.sleep(1); assert has(t["se.d.data"]), "indietro al menu"; shot("uso/2-impostazioni")
+    for x in ["accounts", "categories", "data", "sync", "security", "general", "about"]:
+        tap(t["se.s." + x]); shot("uso/3-" + x); tap(t["common.back"])
+    # Storico di più anni.
+    d = years_data(); install_data(d, NEWS); start(); assert not has(t["gd.title"]), "guida con molti dati"
+    tap(t["nav.tx"]); shot("uso/4-movimenti")
+    type_in(t["tx.searchPh"], "bolletta"); time.sleep(1); shot("uso/5-ricerca"); assert has(t["tx.searchAll"]) and has("40 movimenti"), "ricerca"
+    install_data(d, NEWS); start(); tap(t["nav.tx"]); tap(t["tx.filters"]); shot("uso/6-filtri"); tap(t["ac.all"]); tap(t["ac.none"]); time.sleep(1); assert has(t["tx.filters"] + " (1)"), "filtro conto"; tap(t["tx.filters"] + " (1)")
+    tap("Dicembre 2026 ▾"); time.sleep(1); shot("uso/7-mese"); tap(t["common.prevYear"]); tap("marzo 2025"); time.sleep(1); assert has("Marzo 2025"), "scelta mese"
+    swipe(); tap("Bolletta"); time.sleep(1); shot("uso/8-modifica"); until(t["sheet.duplicate"]); tap(t["sheet.duplicate"]); time.sleep(2); shot("uso/9-copia"); assert has(t["sheet.new"]), "copia"
+    until(t["common.save"]); shot("uso/10-copia-fine"); tap(t["common.save"]); time.sleep(1)
+    back("Marzo 2025 ▾"); tap("Marzo 2025 ▾"); tap(t["mp.today"]); time.sleep(1); shot("uso/11-oggi")
+    tap(t["nav.stats"]); shot("uso/12-riepilogo"); tap(t["st.tab.compare"]); time.sleep(1); shot("uso/13-confronti")
+    install_data(d, NEWS); start(); tap(t["nav.budget"]); tap(t["bu.choose"]); time.sleep(1); tap("Casa"); time.sleep(1); shot("uso/14-budget"); assert has(t["bu.average"][:20]), "proposta"
     result = "ok"
 except BaseException as e:
-    result = f"errore: {e!r}"; shot("anni/errore"); LOG.append(repr([x.get("text") or x.get("content-desc") for x in nodes() if x.get("text") or x.get("content-desc")]))
+    result = f"errore: {e!r}"; shot("uso/errore"); LOG.append(repr([x.get("text") or x.get("content-desc") for x in nodes() if x.get("text") or x.get("content-desc")]))
 crash = sh("logcat", "-d", "-b", "crash", check=False)
-os.makedirs(OUT + "/anni", exist_ok=True)
-open(OUT + "/anni/esito.txt", "w").write("\n".join([result, *LOG]) + "\nCRASH:\n" + crash[-4000:])
+os.makedirs(OUT + "/uso", exist_ok=True)
+open(OUT + "/uso/esito.txt", "w").write("\n".join([result, *LOG]) + "\nCRASH:\n" + crash[-4000:])

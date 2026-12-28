@@ -26,12 +26,12 @@ fun Stats(app: AppState, month: YearMonth, toTop: () -> Unit, onMonth: (YearMont
     val rev = app.rev
     val txs = remember(rev) { book.transactions() }
     val categories = remember(rev) { book.categories().associateBy { it.id } }
+    var tab by remember { mutableStateOf("summary") }
     var chosen by remember { mutableStateOf("month") }
     val past = remember(rev) { history(txs) }
     // Con un anno solo non c'è niente da confrontare.
     val several = past.years.size > 1
     val period = if (chosen == "all" && !several) "year" else chosen
-    val byYear = period == "year" || period == "all"
     var income by remember { mutableStateOf(false) }
 
     val (from, to) = when (period) {
@@ -47,6 +47,13 @@ fun Stats(app: AppState, month: YearMonth, toTop: () -> Unit, onMonth: (YearMont
     val tot = totals(txs, a, b)
 
     H1(app.t("st.title"))
+    Segmented(listOf("summary", "compare").map { it to app.t("st.tab.$it") }, tab) { tab = it }
+    if (tab == "compare") {
+        MonthNav(app, month, onMonth)
+        MonthCard(app, txs, categories, month)
+        if (several) CompareYears(app, txs, categories, past)
+        return
+    }
     if (period != "all") MonthNav(app, month, onMonth, byYear = period == "year")
     Select(app.t("st.period"), (listOf("month", "last3", "last6", "last12", "year") + if (several) listOf("all") else emptyList()).map { it to app.t("st.p.$it") }, period) { chosen = it }
     Muted(if (from == to) app.monthLabel(from) else "${app.monthLabel(from)} – ${app.monthLabel(to)}")
@@ -91,45 +98,26 @@ fun Stats(app: AppState, month: YearMonth, toTop: () -> Unit, onMonth: (YearMont
             ShareBar(app, key?.let(app::paymentName) ?: app.t("st.noPayment"), r.cents, r.share, C.accent) { Lucide(key?.let { PAYMENT_ICON[it] } ?: "ellipsis", 16.dp, C.text) }
         }
     }
+}
 
-    if (byYear) {
-        if (several) CompareYears(app, txs, categories, past)
-        return
-    }
-
-    // Riepilogo del mese e confronto con l'anno prima.
+/** Riepilogo del mese, rispetto al precedente. */
+@Composable
+private fun MonthCard(app: AppState, txs: List<Tx>, categories: Map<String, Category>, month: YearMonth) {
     val previous = month.minusMonths(1)
-    val spent = monthTotals(txs, month).expense
+    val now = monthTotals(txs, month).expense
     val before = monthTotals(txs, previous).expense
-    fun sentence(now: Long, prev: Long) =
-        if (prev == 0L) app.t("cmp.noPrevious", "now" to app.money(now))
-        else app.t(if (now > prev) "cmp.more" else if (now < prev) "cmp.less" else "cmp.same", "now" to app.money(now), "diff" to app.money(kotlin.math.abs(now - prev)))
-
-    @Composable
-    fun changes(rows: List<Change>) {
-        for (r in rows) Column {
-            Line(app.categoryName(categories[r.categoryId]), (if (r.delta > 0) "+" else "−") + app.money(kotlin.math.abs(r.delta)), rightColor = if (r.delta > 0) C.accentInk else C.text)
-            Muted("${app.money(r.previous)} → ${app.money(r.current)}")
-        }
-    }
     Card {
         H2(app.t("cmp.month", "month" to app.monthLabel(month)))
-        Small(sentence(spent, before))
+        Small(
+            if (before == 0L) app.t("cmp.noPrevious", "now" to app.money(now))
+            else app.t(if (now > before) "cmp.more" else if (now < before) "cmp.less" else "cmp.same", "now" to app.money(now), "diff" to app.money(kotlin.math.abs(now - before))),
+        )
         val grown = compareByCategory(txs, month.atDay(1), month.atEndOfMonth(), previous.atDay(1), previous.atEndOfMonth()).filter { it.delta > 0 }.take(3)
-        if (grown.isNotEmpty()) {
-            H3(app.t("cmp.grown"))
-            changes(grown)
+        if (grown.isNotEmpty()) H3(app.t("cmp.grown"))
+        for (r in grown) Column {
+            Line(app.categoryName(categories[r.categoryId]), "+" + app.money(r.delta), rightColor = C.accentInk)
+            Muted("${app.money(r.previous)} → ${app.money(r.current)}")
         }
-    }
-    Card {
-        val year = month.year
-        val last = YearMonth.of(year - 1, month.monthValue)
-        val total = totals(txs, YearMonth.of(year, 1).atDay(1), month.atEndOfMonth()).expense
-        val totalPrev = totals(txs, YearMonth.of(year - 1, 1).atDay(1), last.atEndOfMonth()).expense
-        H2(app.t("cmp.year", "a" to year - 1, "b" to year))
-        Muted(app.t("cmp.yearHelp", "month" to app.monthLabel(month)))
-        Small(sentence(total, totalPrev))
-        if (totalPrev > 0) changes(compareByCategory(txs, YearMonth.of(year, 1).atDay(1), month.atEndOfMonth(), YearMonth.of(year - 1, 1).atDay(1), last.atEndOfMonth()).take(8))
     }
 }
 

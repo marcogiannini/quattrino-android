@@ -110,32 +110,34 @@ fun categoryOptions(book: Book, income: Boolean, current: String?): List<Categor
 }
 
 @Composable
-fun TransactionSheet(app: AppState, tx: Tx?, draft: BillDraft? = null, onClose: () -> Unit) {
+fun TransactionSheet(app: AppState, tx: Tx?, draft: BillDraft? = null, copy: Tx? = null, onDuplicate: (Tx) -> Unit = {}, onClose: () -> Unit) {
+    // `copy`: il movimento di cui il nuovo è una copia, con la data di oggi.
+    val src = tx ?: copy
     val book = app.book ?: return
     val previous = remember { book.transactions() }
-    var income by remember { mutableStateOf(tx?.income ?: false) }
-    var amount by remember { mutableStateOf((tx?.cents ?: draft?.cents)?.let { centsToInput(it) } ?: "") }
+    var income by remember { mutableStateOf(src?.income ?: false) }
+    var amount by remember { mutableStateOf((src?.cents ?: draft?.cents)?.let { centsToInput(it) } ?: "") }
     var date by remember { mutableStateOf(tx?.date ?: LocalDate.now()) }
-    var note by remember { mutableStateOf(tx?.note ?: draft?.note ?: "") }
+    var note by remember { mutableStateOf(src?.note ?: draft?.note ?: "") }
     // Per un movimento nuovo si propongono l'ultimo metodo e l'ultimo conto usati.
-    var payment by remember { mutableStateOf(if (tx != null) tx.payment else previous.firstOrNull()?.payment) }
+    var payment by remember { mutableStateOf(if (src != null) src.payment else previous.firstOrNull()?.payment) }
     var accountId by remember {
-        val last = if (tx != null) tx.accountId else previous.firstOrNull { it.accountId != null }?.accountId
+        val last = if (src != null) src.accountId else previous.firstOrNull { it.accountId != null }?.accountId
         mutableStateOf(last?.takeIf { id -> book.accounts().any { it.id == id } })
     }
     // Un movimento nuovo è di chi usa questo telefono.
-    var personId by remember { mutableStateOf(if (tx != null) tx.personId?.takeIf { app.personName(it).isNotEmpty() } else app.me) }
+    var personId by remember { mutableStateOf(if (src != null) src.personId?.takeIf { app.personName(it).isNotEmpty() } else app.me) }
     var receiptId by remember { mutableStateOf(tx?.receiptId) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val options = remember(income, app.rev) {
         // Le categorie più usate per prime.
         val used = previous.filter { it.income == income }.groupingBy { it.categoryId }.eachCount()
-        categoryOptions(book, income, tx?.takeIf { it.income == income }?.categoryId).sortedByDescending { used[it.id] ?: 0 }
+        categoryOptions(book, income, src?.takeIf { it.income == income }?.categoryId).sortedByDescending { used[it.id] ?: 0 }
     }
-    var categoryId by remember { mutableStateOf(tx?.categoryId ?: "") }
+    var categoryId by remember { mutableStateOf(src?.categoryId ?: "") }
     // Per un movimento nuovo la nota suggerisce la categoria, finché non se ne sceglie una a mano.
-    var picked by remember { mutableStateOf(tx != null) }
+    var picked by remember { mutableStateOf(src != null) }
     val suggested = remember(picked, note, income, options) {
         if (picked) null else suggestCategory(note, income, previous, options.map { it.id }.toSet())
     }
@@ -149,6 +151,12 @@ fun TransactionSheet(app: AppState, tx: Tx?, draft: BillDraft? = null, onClose: 
         if (tx?.recurringId != null) Muted(app.t("sheet.fromRecurring"))
         Segmented(listOf(false to app.t("common.expenseSingle"), true to app.t("common.incomeSingle")), income) { income = it }
         Field(app.t("sheet.amount", "currency" to app.currency), amount, { amount = it }, number = true, placeholder = "0,00", big = true, max = 16)
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DateField(app, app.t("sheet.date"), date, Modifier.weight(1f)) { it?.let { d -> date = d } }
+            val today = LocalDate.now()
+            Chip(app.t("sheet.today"), date == today) { date = today }
+            Chip(app.t("sheet.yesterday"), date == today.minusDays(1)) { date = today.minusDays(1) }
+        }
         CategoryPicker(app, options, effective) {
             picked = true
             categoryId = it
@@ -170,18 +178,15 @@ fun TransactionSheet(app: AppState, tx: Tx?, draft: BillDraft? = null, onClose: 
                 parts = parts + ((options.firstOrNull { it.id !in used }?.id ?: effective) to "")
             }
         }
-        PersonPicker(app, income, personId) { personId = it }
-        PaymentPicker(app, payment) { payment = it }
-        AccountSelect(app, accountId) { accountId = it }
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DateField(app, app.t("sheet.date"), date, Modifier.weight(1f)) { it?.let { d -> date = d } }
-            val today = LocalDate.now()
-            Chip(app.t("sheet.today"), date == today) { date = today }
-            Chip(app.t("sheet.yesterday"), date == today.minusDays(1)) { date = today.minusDays(1) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Select(app.t("sheet.payment"), listOf<Pair<String?, String>>(null to app.t("sheet.payNone")) + PAYMENTS.map { it to app.paymentName(it) }, payment, Modifier.weight(1f)) { payment = it }
+            if (book.accounts().isNotEmpty()) Box(Modifier.weight(1f)) { AccountSelect(app, accountId) { accountId = it } }
         }
+        PersonPicker(app, income, personId) { personId = it }
         Field(app.t("sheet.note"), note, { note = it }, max = 200)
         if (suggested != null) Muted(app.t("sheet.suggested", "name" to nameOf(suggested)))
         ReceiptField(app, receiptId, { receiptId = it }) { busy = it }
+        if (tx != null) Btn(app.t("sheet.duplicate"), small = true) { onDuplicate(tx) }
         ErrorText(error)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (tx != null) Btn(app.t("common.delete"), danger = true) {

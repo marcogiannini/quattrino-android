@@ -142,3 +142,17 @@ fun goalStatus(g: Goal, today: LocalDate): GoalStatus {
     val months = ChronoUnit.MONTHS.between(YearMonth.from(today), YearMonth.from(g.due)) + 1
     return GoalStatus(ratio, missing, (missing + months - 1) / months, false)
 }
+
+/**
+ * Spesa media degli ultimi tre mesi interi (o di quelli con dati, se sono meno), arrotondata all'unità superiore.
+ * `categoryId` nullo = tutte le uscite. null se non c'è niente da proporre.
+ */
+fun averageSpend(txs: List<Tx>, categoryId: String?, today: LocalDate): Long? {
+    val first = YearMonth.from(txs.minOfOrNull { it.date } ?: return null)
+    val current = YearMonth.from(today)
+    val months = (1L..3L).map { current.minusMonths(it) }.filter { it >= first }
+    val sum = txs.filter { !it.income && (categoryId == null || it.categoryId == categoryId) && YearMonth.from(it.date) in months }.sumOf { it.cents }
+    if (sum == 0L) return null
+    val unit = 100L * months.size
+    return (sum + unit - 1) / unit * 100
+}

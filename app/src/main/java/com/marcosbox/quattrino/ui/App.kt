@@ -28,7 +28,7 @@ import java.time.YearMonth
 private val TABS = listOf("home" to "house", "tx" to "receipt-euro", "stats" to "chart-column", "budget" to "target", "settings" to "settings")
 
 /** `tx` nullo = nuovo movimento. */
-class EditorRequest(val tx: Tx?, val draft: BillDraft? = null)
+class EditorRequest(val tx: Tx?, val draft: BillDraft? = null, val copy: Tx? = null)
 
 @Composable
 fun App(app: AppState) {
@@ -39,7 +39,8 @@ fun App(app: AppState) {
     var tab by rememberSaveable { mutableStateOf("home") }
     var month by remember { mutableStateOf(YearMonth.now()) }
     var editor by remember { mutableStateOf<EditorRequest?>(null) }
-    // Sezione delle impostazioni su cui fermarsi ("people", "accounts", "sync" o "backup").
+    // Sezione aperta nelle impostazioni (null = il menu) e, al suo interno, il riquadro su cui fermarsi ("people").
+    var section by rememberSaveable { mutableStateOf<String?>(null) }
     var focus by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(app.newRequested) {
@@ -75,11 +76,16 @@ fun App(app: AppState) {
             app.sync.schedule(0)
         }
     }
+    fun openSettings(id: String?) {
+        section = id
+        tab = "settings"
+    }
     BackHandler(tab != "home") { tab = "home" }
+    BackHandler(tab == "settings" && section != null) { section = null }
 
     Column(Modifier.fillMaxSize().background(C.bg).statusBarsPadding()) {
         Box(Modifier.weight(1f)) {
-            key(tab) {
+            key(tab, section) {
                 val scroll = rememberScrollState()
                 val scope = rememberCoroutineScope()
                 Column(
@@ -87,7 +93,7 @@ fun App(app: AppState) {
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     if (app.sync.provider != "off") Row(
-                        Modifier.fillMaxWidth().clickable { tab = "settings"; focus = "sync" },
+                        Modifier.fillMaxWidth().clickable { openSettings("sync") },
                         horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Lucide("cloud", 14.dp, C.muted)
@@ -100,13 +106,14 @@ fun App(app: AppState) {
                         "home" -> Overview(
                             app, month, { month = it }, { editor = EditorRequest(it) },
                             openBudget = { tab = "budget" }, openTransactions = { tab = "tx" },
-                            openSettings = { focus = it; tab = "settings" },
+                            openSettings = { openSettings(if (it == "backup") "data" else it) },
                             openBill = { bill = true },
+                            onNew = { editor = EditorRequest(null) },
                         )
                         "tx" -> Transactions(app, month, { month = it }) { editor = EditorRequest(it) }
                         "stats" -> Stats(app, month, { scope.launch { scroll.scrollTo(0) } }) { month = it }
                         "budget" -> Budgets(app, month) { month = it }
-                        else -> Settings(app, focus) { focus = null }
+                        else -> Settings(app, section, { section = it }, focus) { focus = null }
                     }
                 }
             }
@@ -132,7 +139,7 @@ fun App(app: AppState) {
         Row(Modifier.fillMaxWidth().background(C.bg).navigationBarsPadding().height(68.dp)) {
             for ((id, icon) in TABS) {
                 val on = tab == id
-                Column(Modifier.weight(1f).fillMaxHeight().clickable { tab = id }, horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.weight(1f).fillMaxHeight().clickable { if (id == "settings") openSettings(null) else tab = id }, horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(36.dp, 3.dp).background(if (on) C.accent else Color.Transparent))
                     Spacer(Modifier.height(9.dp))
                     Lucide(icon, 24.dp, if (on) C.text else C.muted)
@@ -141,7 +148,7 @@ fun App(app: AppState) {
             }
         }
     }
-    editor?.let { req -> TransactionSheet(app, req.tx, req.draft) { editor = null } }
+    editor?.let { req -> key(req) { TransactionSheet(app, req.tx, req.draft, req.copy, { editor = EditorRequest(null, copy = it) }) { editor = null } } }
     if (bill) BillSheet(app, onClose = { bill = false }) { draft ->
         bill = false
         editor = EditorRequest(null, draft)
@@ -151,7 +158,7 @@ fun App(app: AppState) {
         app.closeNews()
         if (open) {
             focus = "people"
-            tab = "settings"
+            openSettings("accounts")
         }
     }
 }

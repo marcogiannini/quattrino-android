@@ -23,7 +23,19 @@ fun Budgets(app: AppState, month: YearMonth, onMonth: (YearMonth) -> Unit) {
     val statuses = remember(rev, month) { budgetStatuses(budgets, book.transactions(), month).sortedByDescending { it.ratio } }
     var target by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
+    // L'importo nel campo l'ha proposto l'app, non l'utente.
+    var proposed by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    fun choose(value: String) {
+        target = value
+        // Quello che l'utente ha già scritto non si tocca.
+        if (value.isEmpty() || amount.isNotEmpty() && !proposed) return
+        val id = value.takeIf { it != TOTAL }
+        val current = budgets.firstOrNull { it.categoryId == id }?.cents
+        val average = if (current == null) averageSpend(book.transactions(), id, LocalDate.now()) else null
+        amount = (current ?: average)?.let { centsToInput(it) } ?: ""
+        proposed = average != null
+    }
 
     H1(app.t("bu.title"))
     MonthNav(app, month, onMonth)
@@ -41,6 +53,7 @@ fun Budgets(app: AppState, month: YearMonth, onMonth: (YearMonth) -> Unit) {
             Btn(app.t("common.edit"), small = true) {
                 target = s.budget.categoryId ?: TOTAL
                 amount = centsToInput(s.budget.cents)
+                proposed = false
             }
             Btn(app.t("common.remove"), small = true, danger = true) { app.edit { it.removeBudget(s.budget.categoryId) } }
         }
@@ -51,8 +64,9 @@ fun Budgets(app: AppState, month: YearMonth, onMonth: (YearMonth) -> Unit) {
         val options = listOf("" to app.t("bu.choose")) +
             (listOf(TOTAL to app.t("bu.total")) + categories.filter { !it.archived && it.kind != "income" }.map { it.id to app.categoryName(it) })
                 .map { (id, name) -> id to if (id in taken) name + app.t("bu.taken") else name }
-        Select(app.t("tx.category"), options, target) { target = it }
-        Field(app.t("bu.limit", "currency" to app.currency), amount, { amount = it }, number = true, placeholder = "0,00", max = 16)
+        Select(app.t("tx.category"), options, target) { choose(it) }
+        Field(app.t("bu.limit", "currency" to app.currency), amount, { amount = it; proposed = false }, number = true, placeholder = "0,00", max = 16)
+        if (proposed) Muted(app.t("bu.average"))
         ErrorText(error)
         Btn(app.t("bu.saveBtn"), primary = true, enabled = target.isNotEmpty()) {
             val cents = parseCents(amount)
@@ -60,7 +74,10 @@ fun Budgets(app: AppState, month: YearMonth, onMonth: (YearMonth) -> Unit) {
                 error = app.t("bu.amountInvalid")
             } else {
                 error = app.edit { it.setBudget(if (target == TOTAL) null else target, cents) } ?: ""
-                if (error.isEmpty()) amount = ""
+                if (error.isEmpty()) {
+                    amount = ""
+                    proposed = false
+                }
             }
         }
     }

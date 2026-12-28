@@ -231,6 +231,7 @@ fun Confirm(app: AppState, text: String, onNo: () -> Unit, onYes: () -> Unit) = 
 
 @Composable
 fun MonthNav(app: AppState, month: YearMonth, onChange: (YearMonth) -> Unit, byYear: Boolean = false) {
+    var picking by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         @Composable
         fun arrow(icon: String, label: String, step: Long) = Box(
@@ -238,8 +239,42 @@ fun MonthNav(app: AppState, month: YearMonth, onChange: (YearMonth) -> Unit, byY
             contentAlignment = Alignment.Center,
         ) { Lucide(icon, 20.dp, C.text, label) }
         arrow("chevron-left", app.t(if (byYear) "common.prevYear" else "common.prevMonth"), -1)
-        Text(if (byYear) "${month.year}" else app.monthLabel(month).replaceFirstChar { it.titlecase(app.locale) }, Modifier.weight(1f), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold, color = C.text)
+        Text(
+            if (byYear) "${month.year}" else app.monthLabel(month).replaceFirstChar { it.titlecase(app.locale) } + " ▾",
+            Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(enabled = !byYear) { picking = true }.padding(vertical = 12.dp), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold, color = C.text)
         arrow("chevron-right", app.t(if (byYear) "common.nextYear" else "common.nextMonth"), 1)
+    }
+    if (picking) MonthPicker(app, month, { picking = false }) {
+        picking = false
+        onChange(it)
+    }
+}
+
+/** Mese e anno scelti direttamente, senza scorrere. */
+@Composable
+private fun MonthPicker(app: AppState, month: YearMonth, onClose: () -> Unit, onPick: (YearMonth) -> Unit) {
+    var shown by remember { mutableStateOf(month) }
+    Sheet(app.t("mp.title"), onClose) {
+        MonthNav(app, shown, { shown = it }, byYear = true)
+        for (row in (1..12).chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (m in row) {
+                val value = YearMonth.of(shown.year, m)
+                val on = value == month
+                val shape = RoundedCornerShape(12.dp)
+                Box(
+                    Modifier.weight(1f).height(48.dp).clip(shape).background(if (on) C.text else Color.Transparent).border(1.dp, if (on) C.text else C.lineStrong, shape)
+                        .semantics { contentDescription = app.monthLabel(value) }.clickable { onPick(value) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val name = value.month.getDisplayName(java.time.format.TextStyle.SHORT_STANDALONE, app.locale).removeSuffix(".")
+                    Text(name.replaceFirstChar { it.titlecase(app.locale) }, color = if (on) C.bg else C.text, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Btn(app.t("mp.today")) { onPick(YearMonth.now()) }
+            Btn(app.t("common.cancel"), onClick = onClose)
+        }
     }
 }
 

@@ -29,6 +29,7 @@ fun Overview(
     openTransactions: () -> Unit,
     openSettings: (String) -> Unit,
     openBill: () -> Unit,
+    onNew: () -> Unit,
 ) {
     val book = app.book ?: return
     val rev = app.rev
@@ -44,6 +45,7 @@ fun Overview(
     }
 
     Btn(app.t("bill.open"), small = true, onClick = openBill)
+    Guide(app, txs.size, onNew, { openSettings("accounts") }, openBudget)
 
     var snoozed by remember { mutableStateOf(false) }
     val now = System.currentTimeMillis()
@@ -150,6 +152,36 @@ fun Overview(
     val recent = txs.filter { YearMonth.from(it.date) == month }.take(7)
     if (recent.isEmpty()) Muted(app.t("ov.empty"))
     else Column { for (x in recent) TxRow(app, x, categories[x.categoryId]) { onEdit(x) } }
+}
+
+/** I primi passi, finché non sono fatti tutti o l'utente non li nasconde. Chi ha già registrato un po' di movimenti sa come funziona. */
+@Composable
+private fun Guide(app: AppState, count: Int, onNew: () -> Unit, onAccount: () -> Unit, onBudget: () -> Unit) {
+    val book = app.book ?: return
+    var off by remember { mutableStateOf(app.storage.prefs.getBoolean("guideHidden", false)) }
+    val steps = remember(app.rev) { listOf("gd.tx" to (count > 0), "gd.account" to book.accounts().isNotEmpty(), "gd.budget" to book.budgets().isNotEmpty()) }
+    if (off || count >= 20 || steps.all { it.second }) return
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            H2(app.t("gd.title"), Modifier.weight(1f))
+            Btn(app.t("gd.hide"), small = true) {
+                off = true
+                app.storage.prefs.edit().putBoolean("guideHidden", true).apply()
+            }
+        }
+        steps.forEachIndexed { i, (key, done) ->
+            Row(
+                Modifier.fillMaxWidth().clickable(enabled = !done) { listOf(onNew, onAccount, onBudget)[i]() }.heightIn(min = 44.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(Modifier.size(28.dp).border(1.dp, C.lineStrong, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
+                    if (done) Lucide("check", 16.dp, C.muted, app.t("gd.done")) else Text("${i + 1}", color = C.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
+                Text(app.t(key), Modifier.weight(1f), color = if (done) C.muted else C.text)
+                if (!done) Lucide("chevron-right", 20.dp, C.muted)
+            }
+        }
+    }
 }
 
 /** Il saldo, grande e condensato: i decimali più piccoli. */
