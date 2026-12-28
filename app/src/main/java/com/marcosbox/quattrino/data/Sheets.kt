@@ -7,7 +7,7 @@ import java.time.LocalDate
 import java.util.zip.ZipInputStream
 import javax.xml.parsers.SAXParserFactory
 
-/** Lettore minimo di file .xlsx: restituisce ogni foglio come righe di testo. Il contenuto è non fidato. */
+/** Lettore minimo di file .xlsx: restituisce ogni foglio come righe di testo. Il contenuto è non fidato. Gli altri formati sono in Xls.kt e Odf.kt. */
 
 data class Sheet(val name: String, val rows: List<List<String>>)
 
@@ -18,7 +18,7 @@ private const val MAX_COLUMNS = 100
 fun isXlsx(b: ByteArray) = b.size > 4 && b[0] == 0x50.toByte() && b[1] == 0x4b.toByte() && b[2] == 3.toByte() && b[3] == 4.toByte()
 fun isLegacyXls(b: ByteArray) = b.size > 4 && b[0] == 0xd0.toByte() && b[1] == 0xcf.toByte() && b[2] == 0x11.toByte() && b[3] == 0xe0.toByte()
 
-private fun unzip(bytes: ByteArray): Map<String, ByteArray> {
+internal fun unzip(bytes: ByteArray): Map<String, ByteArray> {
     val out = HashMap<String, ByteArray>()
     var total = 0
     ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
@@ -42,7 +42,7 @@ private fun unzip(bytes: ByteArray): Map<String, ByteArray> {
     return out
 }
 
-private fun sax(xml: ByteArray, handler: DefaultHandler) {
+internal fun sax(xml: ByteArray, handler: DefaultHandler) {
     // I file di Office non hanno DTD: rifiutarle evita le entità esterne o espansive.
     if (String(xml, 0, minOf(xml.size, 4096), Charsets.ISO_8859_1).contains("<!DOCTYPE", ignoreCase = true)) throw BookException("xlsx")
     SAXParserFactory.newInstance().newSAXParser().parse(ByteArrayInputStream(xml), handler)
@@ -66,10 +66,15 @@ private fun dateStyles(xml: ByteArray?): Set<Int> {
         }
         override fun endElement(u: String, l: String, q: String) { if (tag(q) == "cellXfs") inXfs = false }
     })
-    fun isDate(id: Int) = id in 14..22 || id in 45..47 ||
-        custom[id]?.replace(Regex("\"[^\"]*\"|\\[[^]]*]|\\\\."), "")?.any { it in "dDyY" } == true
-    return formats.withIndex().filter { isDate(it.value) }.map { it.index }.toSet()
+    return formats.withIndex().filter { isDateFormat(it.value, custom[it.value]) }.map { it.index }.toSet()
 }
+
+internal fun isDateFormat(id: Int, code: String?): Boolean = id in 14..22 || id in 45..47 ||
+    code?.replace(Regex("\"[^\"]*\"|\\[[^]]*]|\\\\."), "")?.any { it in "dDyY" } == true
+
+/** Numeri come testo con la virgola: è il formato che il lettore degli importi capisce senza ambiguità. */
+internal fun numberText(n: Double): String =
+    java.math.BigDecimal.valueOf(n).setScale(2, java.math.RoundingMode.HALF_UP).toPlainString().removeSuffix(".00").replace('.', ',')
 
 fun excelDate(serial: Double): LocalDate = LocalDate.of(1899, 12, 30).plusDays(serial.toLong())
 
@@ -109,7 +114,7 @@ private fun sheetRows(xml: ByteArray, shared: List<String>, dates: Set<Int>): Li
                         type == "inlineStr" || type == "str" -> raw
                         type == "b" -> if (raw == "1") "TRUE" else "FALSE"
                         number != null && style in dates && number in 1.0..2_900_000.0 -> excelDate(number).toString()
-                        number != null -> java.math.BigDecimal.valueOf(number).setScale(2, java.math.RoundingMode.HALF_UP).toPlainString().removeSuffix(".00").replace('.', ',')
+                        number != null -> numberText(number)
                         else -> raw
                     }
                     while (row.size < column) row.add("")
@@ -123,7 +128,6 @@ private fun sheetRows(xml: ByteArray, shared: List<String>, dates: Set<Int>): Li
 }
 
 fun readXlsx(bytes: ByteArray): List<Sheet> {
-    if (isLegacyXls(bytes)) throw BookException("xls-old")
     if (!isXlsx(bytes)) throw BookException("xlsx")
     return try {
         val files = unzip(bytes)

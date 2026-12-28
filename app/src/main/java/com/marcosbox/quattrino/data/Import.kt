@@ -1,5 +1,7 @@
 package com.marcosbox.quattrino.data
 
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 import java.text.Normalizer
 import java.time.LocalDate
 
@@ -9,7 +11,13 @@ const val MAX_IMPORT_BYTES = 5 * 1024 * 1024
 const val MAX_IMPORT_ROWS = 20_000
 
 data class Columns(val date: Int, val amount: Int, val type: Int?, val category: Int?, val note: Int?, val payment: Int?)
-data class Table(val header: List<String>, val rows: List<List<String>>, val columns: Columns)
+data class Table(
+    val header: List<String>,
+    val rows: List<List<String>>,
+    val columns: Columns,
+    /** Riga del file da cui viene ogni riga della tabella, quando non è la posizione più due (QIF). */
+    val lines: List<Int>? = null,
+)
 
 fun parseCsv(input: String): List<List<String>> {
     val text = input.removePrefix("\uFEFF")
@@ -106,9 +114,44 @@ private val EXPENSE_WORDS = setOf("uscita", "uscite", "spesa", "expense", "debit
 private fun unquote(s: String) = if (Regex("^'[=+\\-@\t\r].*").containsMatchIn(s)) s.drop(1) else s
 
 data class ImportItem(val line: Int, val input: TxInput, val newCategory: String?, val duplicate: Boolean)
-data class ImportPlan(val items: List<ImportItem>, val errors: List<Pair<Int, String>>, val newCategories: List<Pair<String, Boolean>>, val truncated: Boolean)
+/** Categoria del file che non corrisponde a nessuna di Quattrino. */
+data class UnmatchedCategory(val name: String, val income: Boolean, val count: Int) { val key get() = mappingKey(name, income) }
+data class ImportPlan(
+    val items: List<ImportItem>, val errors: List<Pair<Int, String>>, val newCategories: List<Pair<String, Boolean>>, val truncated: Boolean,
+    /** Categorie non riconosciute, comprese quelle abbinate a mano. */
+    val unmatched: List<UnmatchedCategory> = emptyList(),
+)
 
-/** `aliases`: altri nomi accettati per le categorie predefinite (nome → id). */
+fun mappingKey(name: String, income: Boolean) = "$income|${name.trim().lowercase()}"
+
+/** Un foglio o una tabella del file; per CSV e QIF ce n'è una sola, senza nome. `table` è nullo se mancano data o importo. */
+class ImportSource(val name: String, val table: Table?, val qif: Qif? = null)
+
+/** Riconosce il formato dal contenuto (non dal nome) e riduce ogni file alla stessa tabella. */
+fun readImportFile(bytes: ByteArray): List<ImportSource> {
+    val sheets = when {
+        isOdf(bytes) -> readOdf(bytes)
+        isXlsx(bytes) -> readXlsx(bytes)
+        isLegacyXls(bytes) -> readXls(bytes)
+        else -> null
+    }
+    if (sheets != null) return sheets.map { ImportSource(it.name, findTable(it.rows)) }
+    val text = decodeText(bytes)
+    if (isQif(text)) return parseQif(text).let { listOf(ImportSource("", it.table, it)) }
+    return listOf(ImportSource("", findTable(parseCsv(text))))
+}
+
+/** UTF-8 se valido, altrimenti Windows-1252 (tipico degli estratti conto). */
+private fun decodeText(bytes: ByteArray): String = try {
+    Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString()
+} catch (e: java.nio.charset.CharacterCodingException) {
+    String(bytes, charset("windows-1252"))
+}
+
+/**
+ * `aliases`: altri nomi accettati per le categorie predefinite (nome → id).
+ * `mapping`: abbinamenti scelti dall'utente per le categorie non riconosciute (mappingKey → id).
+ */
 fun planImport(
     table: Table,
     categories: List<Category>,
@@ -116,6 +159,7 @@ fun planImport(
     monthFirst: Boolean,
     createCategories: Boolean,
     aliases: Map<String, String> = emptyMap(),
+    mapping: Map<String, String> = emptyMap(),
 ): ImportPlan {
     val active = categories.filter { !it.archived }
     val names = active.map { it.name.trim().lowercase() to it } +
@@ -127,8 +171,9 @@ fun planImport(
     val items = mutableListOf<ImportItem>()
     val errors = mutableListOf<Pair<Int, String>>()
     val fresh = LinkedHashMap<String, Pair<String, Boolean>>()
+    val unmatched = LinkedHashMap<String, UnmatchedCategory>()
     table.rows.take(MAX_IMPORT_ROWS).forEachIndexed { i, row ->
-        val line = i + 2
+        val line = table.lines?.getOrNull(i) ?: (i + 2)
         val cols = table.columns
         fun cell(c: Int?) = c?.let { row.getOrNull(it) }?.trim() ?: ""
         if (row.all { it.isBlank() }) return@forEachIndexed
@@ -144,7 +189,12 @@ fun planImport(
         val note = unquote(cell(cols.note))
         if (note.length > 200) { errors += line to "note"; return@forEachIndexed }
         val wanted = unquote(cell(cols.category))
-        val found = names.firstOrNull { it.first == wanted.lowercase() && it.second.suits(income) }?.second
+        var found = names.firstOrNull { it.first == wanted.lowercase() && it.second.suits(income) }?.second
+        if (found == null && wanted.isNotEmpty()) {
+            val k = mappingKey(wanted, income)
+            unmatched[k] = unmatched[k]?.let { it.copy(count = it.count + 1) } ?: UnmatchedCategory(wanted, income, 1)
+            found = active.firstOrNull { it.id == mapping[k] && it.suits(income) }
+        }
         var id = found?.id
         var create: String? = null
         if (id == null && wanted.isNotEmpty() && createCategories && wanted.length <= 40) {
@@ -163,7 +213,7 @@ fun planImport(
         }
         items += ImportItem(line, TxInput(income, amount.first, id ?: "", date, note, parsePayment(cell(cols.payment))), create, duplicate)
     }
-    return ImportPlan(items, errors, fresh.values.toList(), table.rows.size > MAX_IMPORT_ROWS)
+    return ImportPlan(items, errors, fresh.values.toList(), table.rows.size > MAX_IMPORT_ROWS, unmatched.values.toList())
 }
 
 /** Applica il piano tutto o niente: restituisce il registro aggiornato e quanti movimenti ha aggiunto. */

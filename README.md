@@ -27,7 +27,7 @@ Stesse funzioni e stesso aspetto della web app:
 - Persone: con lo stesso server su più telefoni si segna chi ha pagato ogni spesa, con filtro e statistiche per persona
 - Conti e giroconti, obiettivi di risparmio, foto dello scontrino
 - Blocco dei dati con passphrase, tema scuro, chiaro o automatico, italiano, inglese, francese, spagnolo e tedesco
-- Backup (anche cifrato) compatibile con la web app, esportazione CSV ed Excel, importazione CSV ed Excel
+- Backup (anche cifrato) compatibile con la web app, esportazione in CSV, Excel (`.xlsx`, `.xls`) e OpenDocument (`.ods`, `.odt`), importazione dagli stessi formati e da QIF con abbinamento delle categorie
 - Sincronizzazione facoltativa: con il proprio server (la web app installata, con email e password oppure chiave di accesso e passphrase) o con Google Drive, cifrata
 - Con il server: foto degli scontrini e copie giornaliere con ripristino
 
