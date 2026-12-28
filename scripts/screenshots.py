@@ -160,7 +160,7 @@ try:
     until(t["common.save"]); shot("uso/10-copia-fine"); tap(t["common.save"]); time.sleep(1)
     back("Marzo 2025 ▾"); tap("Marzo 2025 ▾"); tap(t["mp.today"]); time.sleep(1); shot("uso/11-oggi")
     tap(t["nav.stats"]); shot("uso/12-riepilogo"); tap(t["st.tab.compare"]); time.sleep(1); shot("uso/13-confronti")
-    install_data(d, NEWS); start(); tap(t["nav.budget"]); tap(t["bu.choose"]); time.sleep(1); tap("Casa"); time.sleep(1); shot("uso/14-budget"); assert has(t["bu.average"][:20]), "proposta"
+    install_data(d, NEWS); start(); tap(t["nav.budget"]); until(t["bu.choose"]); tap(t["bu.choose"]); time.sleep(1); tap("Casa"); time.sleep(1); shot("uso/14-budget"); assert has(t["bu.average"][:20]), "proposta"
     result = "ok"
 except BaseException as e:
     result = f"errore: {e!r}"; shot("uso/errore"); LOG.append(repr([x.get("text") or x.get("content-desc") for x in nodes() if x.get("text") or x.get("content-desc")]))
