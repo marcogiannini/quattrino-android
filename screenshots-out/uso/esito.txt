@@ -1,4 +1,4 @@
-errore: AssertionError('ripristinato')
+errore: AssertionError('nei recenti')
 Contanti → Conto corrente
-['Movimenti', 'Mese precedente', 'Dicembre 2026 ▾', 'Mese successivo', 'Cerca…', 'Filtri', '10 movimenti', 'Martedì 29 dicembre', 'Alimentari', 'Carta di debito · Spesa settimanale', '−78,40\xa0€', 'Lunedì 28 dicembre', 'Ristoranti e bar', 'Carta di credito · Cena con amici', '−46,00\xa0€', 'Domenica 27 dicembre', 'Auto e carburante', 'Carta di debito · Benzina', '−55,00\xa0€', 'Sabato 26 dicembre', 'Salute', 'Aggiungi movimento', 'Panoramica', 'Movimenti', 'Statistiche', 'Budget', 'Impostazioni']
+['Trasferimento', '100,00\xa0€', 'Alimentari', 'Carta di debito · Spesa settimanale', '−78,40\xa0€', 'Ristoranti e bar', 'Carta di credito · Cena con amici', '−46,00\xa0€', 'Auto e carburante', 'Carta di debito · Benzina', '−55,00\xa0€', 'Salute', 'Contanti · Farmacia', '−18,90\xa0€', 'Svago', 'Portafoglio digitale · Cinema', '−18,00\xa0€', 'Utenze', 'Addebito diretto · Bolletta luce', '−84,20\xa0€', 'Obiettivi di risparmio', 'Gestisci', 'Vacanze estive', 'Vacanze estive', 'Aggiungi movimento', 'Panoramica', 'Movimenti', 'Statistiche', 'Budget', 'Impostazioni']
 CRASH:
