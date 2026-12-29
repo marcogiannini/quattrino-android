@@ -1,3 +1,4 @@
-errore: KeyError('tr.name')
-['Drag handle', 'Nuovo movimento', 'Uscita', 'Entrata', 'Importo (EUR)', 'Data', '29 dic 2026', 'Oggi', 'Ieri', 'Categoria', 'Alimentari', 'Ristoranti e bar', 'Trasporti', 'Auto e carburante', 'Casa', 'Utenze', 'Telefono e internet', 'Salute', 'Altro', 'Dividi in più categorie', 'Metodo di pagamento', 'Non indicato', '▾']
+errore: AssertionError('filtro')
+Contanti → Conto corrente
+['Movimenti', 'Mese precedente', 'Dicembre 2026 ▾', 'Mese successivo', 'Cerca…', 'Filtri (1)', 'Tipo', 'Trasferimenti', '▾', 'Categoria', 'Tutte le categorie', '▾', 'Metodo di pagamento', 'Tutti i metodi', '▾', 'Conto', 'Tutti i conti', '▾', 'Azzera filtri', 'Aggiungi movimento', 'Panoramica', 'Movimenti', 'Statistiche', 'Budget', 'Impostazioni']
 CRASH:
