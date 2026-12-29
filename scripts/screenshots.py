@@ -142,25 +142,28 @@ def years_data():
 NEWS = '<boolean name="newsPeople" value="true" />'
 def has(x): return any((n.get("text") or "").startswith(x) or n.get("content-desc") == x for n in nodes())
 try:
-    # Guida iniziale.
     empty = demo("it-IT", LANGS["it-IT"])
     for k in ["transactions", "budgets", "recurring", "accounts", "goals"]: empty[k] = {}
-    install_data(empty, NEWS); start(); assert has(t["gd.title"]), "guida"; shot("uso/1-guida")
-    tap(t["gd.account"]); assert has(t["se.s.accounts"]) and has(t["ac.add"]), "sezione conti"
-    sh("input", "keyevent", "4"); time.sleep(1); assert has(t["se.d.data"]), "indietro al menu"; shot("uso/2-impostazioni")
-    for x in ["accounts", "categories", "data", "sync", "security", "general", "about"]:
-        tap(t["se.s." + x]); shot("uso/3-" + x); tap(t["common.back"])
-    # Storico di più anni.
-    d = years_data(); install_data(d, NEWS); start(); assert not has(t["gd.title"]), "guida con molti dati"
-    tap(t["nav.tx"]); shot("uso/4-movimenti")
-    type_in(t["tx.searchPh"], "bolletta"); time.sleep(1); shot("uso/5-ricerca"); assert has(t["tx.searchAll"]) and has("40 movimenti"), "ricerca"
-    install_data(d, NEWS); start(); tap(t["nav.tx"]); tap(t["tx.filters"]); shot("uso/6-filtri"); tap(t["ac.all"]); tap(t["ac.none"]); time.sleep(1); assert has(t["tx.filters"] + " (1)"), "filtro conto"; tap(t["tx.filters"] + " (1)")
-    tap("Dicembre 2026 ▾"); time.sleep(1); shot("uso/7-mese"); tap(t["common.prevYear"]); tap("marzo 2025"); time.sleep(1); assert has("Marzo 2025"), "scelta mese"
-    swipe(); tap("Bolletta"); time.sleep(1); shot("uso/8-modifica"); until(t["sheet.duplicate"]); tap(t["sheet.duplicate"]); time.sleep(2); shot("uso/9-copia"); assert has(t["sheet.new"]), "copia"
-    until(t["common.save"]); shot("uso/10-copia-fine"); tap(t["common.save"]); time.sleep(1)
-    back("Marzo 2025 ▾"); tap("Marzo 2025 ▾"); tap(t["mp.today"]); time.sleep(1); shot("uso/11-oggi")
-    tap(t["nav.stats"]); shot("uso/12-riepilogo"); tap(t["st.tab.compare"]); time.sleep(1); shot("uso/13-confronti")
-    install_data(d, NEWS); start(); tap(t["nav.budget"]); until(t["bu.choose"]); tap(t["bu.choose"]); time.sleep(1); tap("Casa"); time.sleep(1); shot("uso/14-budget"); assert has(t["bu.average"][:20]), "proposta"
+    install_data(empty, NEWS); start(); shot("uso/1-vuota")
+    tap(t["app.add"]); tap(t["tr.name"]); shot("uso/2-senza-conti"); assert has(t["tr.need"]), "avviso conti"
+    tap(t["tr.create"]); assert has(t["ac.add"]), "apre i conti"
+    d = demo("it-IT", LANGS["it-IT"])
+    d["accounts"]["acc2"] = dict(d["accounts"]["acc1"], id="acc2", name="Contanti", openingCents=8500)
+    install_data(d, NEWS); start(); shot("uso/3-panoramica"); assert has(t["bill.open"]), "dividi"
+    swipe(); shot("uso/4-panoramica"); swipe(); shot("uso/5-panoramica")
+    tap(t["app.add"]); tap(t["tr.name"]); time.sleep(1)
+    field = [x for x in nodes() if x.get("class") == "android.widget.EditText"][0]
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", field.get("bounds")))
+    sh("input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2)); sh("input", "text", "100"); time.sleep(1); sh("input", "keyevent", "4"); time.sleep(1)
+    shot("uso/6-trasferimento"); until(t["common.save"]); tap(t["common.save"])
+    tap(t["nav.tx"]); shot("uso/7-movimenti")
+    row = [n.get("text") for n in nodes() if " → " in (n.get("text") or "")]; assert row, "riga trasferimento"; LOG.append(row[0])
+    tap(row[0]); shot("uso/8-modifica"); assert has(t["tr.edit"]), "modifica"
+    until(t["common.delete"]); tap(t["common.delete"]); assert not has(row[0]), "eliminato"; tap(t["common.undo"]); assert has(row[0]), "ripristinato"
+    tap(t["tx.filters"]); tap(t["tx.all"]); shot("uso/9-filtro"); tap(t["tr.plural"]); assert has("1 movimento"), "filtro"
+    tap(t["nav.home"]); time.sleep(1); until(t["ov.recent"]); swipe(); shot("uso/10-recenti"); assert has(row[0]), "nei recenti"
+    tap(t["nav.settings"]); shot("uso/11-impostazioni"); assert has(t["se.g.data"]), "gruppi"
+    tap(t["se.s.accounts"]); shot("uso/12-conti"); assert has(t["tr.moved"][:20]), "avviso spostati"
     result = "ok"
 except BaseException as e:
     result = f"errore: {e!r}"; shot("uso/errore"); LOG.append(repr([x.get("text") or x.get("content-desc") for x in nodes() if x.get("text") or x.get("content-desc")]))
