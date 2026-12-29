@@ -1,0 +1,83 @@
+package com.marcosbox.provascontrini
+
+import java.text.Normalizer
+import java.time.LocalDate
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+
+/** Ciò che si ricava da uno scontrino. `sure`: almeno due righe indicano lo stesso totale. `pay`: "card", "cash" o nullo. */
+class Receipt(val total: Int?, val sure: Boolean, val candidates: List<Int>, val date: String?, val pay: String?, val shop: String?, val lines: List<String>, val score: Int)
+
+private fun lev(a: String, b: String): Int {
+    val d = IntArray(b.length + 1) { it }
+    for (i in 1..a.length) {
+        var p = d[0]; d[0] = i
+        for (j in 1..b.length) { val q = d[j]; d[j] = min(min(d[j] + 1, d[j - 1] + 1), p + if (a[i - 1] == b[j - 1]) 0 else 1); p = q }
+    }
+    return d[b.length]
+}
+
+private fun norm(s: String) = Normalizer.normalize(s.uppercase(), Normalizer.Form.NFD).replace(Regex("[^A-Z0-9 ]"), "").replace(Regex(" +"), " ").trim()
+
+/** Cerca `key` nella riga tollerando qualche lettera sbagliata. */
+fun like(line: String, key: String, tol: Double = .25): Boolean {
+    val l = norm(line).replace(" ", ""); val k = key.replace(" ", "")
+    val limit = (k.length * tol).toInt()
+    for (i in 0..max(0, l.length - k.length + 2)) for (n in k.length - 1..k.length + 1)
+        if (lev(l.substring(min(i, l.length), min(i + n, l.length)), k) <= limit) return true
+    return false
+}
+
+private class Row(val t: String, val y: Float)
+
+private fun rows(words: List<Word>): List<Row> {
+    if (words.isEmpty()) return emptyList()
+    val h = words.map { it.y1 - it.y0 }.sorted()[words.size / 2]
+    fun mid(w: Word) = (w.y0 + w.y1) / 2
+    val out = ArrayList<ArrayList<Word>>()
+    for (w in words.sortedBy { it.x0 }) {
+        var r: ArrayList<Word>? = null; var best = Float.MAX_VALUE
+        for (q in out) {
+            val l = q.last()
+            if (w.x0 < l.x1 - h) continue
+            // Si segue la pendenza della riga, per le foto un po' storte.
+            val slope = if (q.size > 2) (mid(l) - mid(q[0])) / max(1f, l.x0 - q[0].x0) else 0f
+            val d = abs(mid(l) + slope * (w.x0 - l.x0) - mid(w))
+            if (d < h * .6f && d < best) { best = d; r = q }
+        }
+        if (r != null) r.add(w) else out.add(arrayListOf(w))
+    }
+    return out.map { r -> Row(r.joinToString(" ") { it.t }, r.map(::mid).average().toFloat()) }.sortedBy { it.y }
+}
+
+private val GAP = Regex("""(\d)\s*([.,])\s*(\d)""")
+private val AMOUNT = Regex("""(?<![\d.,\-/:])(\d{1,3}(?:[.]\d{3})+|\d{1,5})[.,](\d{2})(?![\d%.,\-/]|\s*%)""")
+private val DATE = Regex("""(?<!\d)(\d{2})\s*[-/.]?\s*(\d{2})\s*[-/.]\s*(20\d{2}|\d{2}(?!\d))""")
+private val NOT_SHOP = Regex("""P\.? ?IVA|TEL|^VIA |^PIAZZA """, RegexOption.IGNORE_CASE)
+
+fun amounts(t: String): List<Int> = AMOUNT.findAll(GAP.replace(t, "$1$2$3")).map { it.groupValues[1].replace(".", "").toInt() * 100 + it.groupValues[2].toInt() }.toList()
+
+fun parse(words: List<Word>, today: String): Receipt {
+    val t = rows(words).map { it.t }
+    fun find(k: String, tol: Double = .25) = t.indexOfFirst { like(it, k, tol) }
+    fun value(i: Int) = if (i < 0) null else amounts(t[i]).lastOrNull()?.takeIf { it > 0 }
+    val iTot = find("TOTALE COMPLESSIVO"); val iE = find("PAGAMENTO ELETTRONICO"); val iC = find("PAGAMENTO CONTANTE")
+    val votes = listOfNotNull(value(find("TOTALE COMPLESSIVO", .3)), value(find("IMPORTO PAGATO")), value(iE), if (find("RESTO", .0) < 0) value(iC) else null)
+    val top = votes.distinct().maxByOrNull { v -> votes.count { it == v } }
+    val sure = top != null && votes.count { it == top } >= 2
+    val date = t.firstNotNullOfOrNull { l ->
+        DATE.find(l)?.let { m ->
+            val (d, mo, y) = m.destructured
+            val iso = "${if (y.length == 2) "20$y" else y}-$mo-$d"
+            iso.takeIf { runCatching { LocalDate.parse(it) }.isSuccess && it <= today && it > "2015" }
+        }
+    }
+    val pay = if (iE >= 0 && iC < 0) "card" else if (iC >= 0 && iE < 0) "cash" else null
+    val doc = find("DOCUMENTO COMMERCIALE")
+    val end = listOf(find("DOCUMENTO COMMERCIALE", .35), find("DI VENDITA O PRESTAZIONE", .35), find("DESCRIZIONE")).filter { it > 0 }.minOrNull() ?: 0
+    val shop = t.take(end).firstOrNull { l -> norm(l).count { it in 'A'..'Z' } >= 4 && !NOT_SHOP.containsMatchIn(l) }
+    val keys = listOf("TOTALE COMPLESSIVO", "IMPORTO PAGATO", "DOCUMENTO COMMERCIALE", "DI CUI IVA", "DESCRIZIONE").count { k -> find(k) >= 0 }
+    val score = keys * 2 + (if (sure) 5 else 0) + (if (date != null) 2 else 0) + (if (pay != null) 1 else 0) + (if (doc >= 0 && iTot > doc) 6 else 0)
+    return Receipt(top, sure, votes.distinct(), date, pay, shop, t, score)
+}
