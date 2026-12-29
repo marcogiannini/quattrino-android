@@ -7,7 +7,10 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** Ciò che si ricava da uno scontrino. `sure`: almeno due righe indicano lo stesso totale. `pay`: "card", "cash" o nullo. */
-class Receipt(val total: Int?, val sure: Boolean, val candidates: List<Int>, val date: String?, val pay: String?, val shop: String?, val lines: List<String>, val score: Int)
+class Receipt(val total: Int?, val sure: Boolean, val candidates: List<Int>, val date: String?, val pay: String?, val shop: String?, val lines: List<String>, val score: Int, val slip: Boolean = false) {
+    /** Rileggere la foto non aggiungerebbe nulla: su una ricevuta POS l'importo compare una volta sola. */
+    val complete get() = sure || slip && total != null
+}
 
 private fun lev(a: String, b: String): Int {
     val d = IntArray(b.length + 1) { it }
@@ -61,6 +64,11 @@ private val NOT_TOTAL = Regex("SCONT|RISPARM|ARTICOL|PEZZI|PUNTI|IVA|IMPONIBIL|P
 private val CARD = Regex("^(CARTA|CARTE|BANCOMAT|PAGOBANCOMAT|MASTERCARD|VISA|MAESTRO|BANCONOTA ELETTR|POS|SATISPAY)\\b")
 private val CASH = Regex("^CONTANT[IE]\\b")
 
+private val SLIP = listOf(Regex("TRANSAZIONE"), Regex("^ACQUISTO"), Regex("\\bSTAN\\b"), Regex("\\bTML\\b|\\bTID\\b"), Regex("^AIIC\\b"), Regex("^AUT ?\\d|\\bAUT\\b"), Regex("BANCOMAT|MASTERCARD|\\bVISA\\b|MAESTRO"))
+private val SLIP_AMOUNT = Regex("^(IMPORTO|TOTALE|EURO?)\\b")
+// Pagamento non riuscito o annullato: non è una spesa.
+private val REFUSED = Regex("NEGATA|RIFIUTATA|NON ESEGUITA|NON AUTORIZZATA|ANNULLATA|STORNO")
+
 fun amounts(t: String): List<Int> = AMOUNT.findAll(GAP.replace(t, "$1$2$3")).map { it.groupValues[1].replace(".", "").toInt() * 100 + it.groupValues[2].toInt() }.toList()
 
 fun parse(words: List<Word>, today: String): Receipt {
@@ -99,5 +107,15 @@ fun parse(words: List<Word>, today: String): Receipt {
     val shop = t.take(end).firstOrNull { l -> norm(l).count { it in 'A'..'Z' } >= 4 && !NOT_SHOP.containsMatchIn(l) }
     val keys = listOf("TOTALE COMPLESSIVO", "IMPORTO PAGATO", "DOCUMENTO COMMERCIALE", "DI CUI IVA", "DESCRIZIONE").count { k -> find(k) >= 0 }
     val score = keys * 2 + (if (sure) 5 else 0) + (if (date != null) 2 else 0) + (if (pay != null) 1 else 0) + (if (doc >= 0 && iTot > doc) 6 else 0)
+    if (doc < 0 && find("DI VENDITA O PRESTAZIONE") < 0 && !sure) {
+        val n = t.map(::norm)
+        if (SLIP.count { r -> n.any { r.containsMatchIn(it) } } >= 3) {
+            val refused = n.any { REFUSED.containsMatchIn(it) }
+            val found = if (refused) emptyList() else t.filterIndexed { i, _ -> SLIP_AMOUNT.containsMatchIn(n[i]) }.mapNotNull { l -> amounts(l).lastOrNull()?.takeIf { it > 0 } }.distinct()
+            // Il negozio sta sotto "ACQUISTO"; sopra ci sono la banca e il circuito.
+            val name = t.drop(n.indexOfFirst { it.startsWith("ACQUISTO") } + 1).firstOrNull { l -> norm(l).count { it in 'A'..'Z' } >= 4 && !NOT_SHOP.containsMatchIn(l) }
+            return Receipt(found.singleOrNull(), false, found, date, "card", name, t, 8, slip = true)
+        }
+    }
     return Receipt(top, sure, votes.distinct(), date, pay, shop, t, score)
 }

@@ -63,7 +63,7 @@ class MainActivity : Activity() {
         }.apply { visibility = View.GONE }
         picture = ImageView(this).apply { adjustViewBounds = true; maxHeight = (320 * dp).toInt() }
         listOf(
-            text("Prova scontrini 2", 24f, true),
+            text("Prova scontrini 3", 24f, true),
             text("App di prova, separata da Quattrino. Legge lo scontrino sul telefono: non ha accesso a Internet, quindi la foto non può uscire da qui.", 14f),
             *buttons.toTypedArray(), compare, status, stop, result, copy, picture,
         ).forEach(column::addView)
@@ -181,6 +181,7 @@ class MainActivity : Activity() {
                 append("TEMPO TOTALE: ${sec(all)}\n")
                 append("(modello ${sec(t1 - t0)}, ricerca ${sec(time.detect)}, lettura ${sec(time.read)}; ${time.boxes} scritte, ${time.passes} passaggi, memoria ${Debug.getPss() / 1024} MB)\n")
                 if (r == null) append("Nessuna scritta trovata.\n") else {
+                    if (r.slip) append("Ricevuta del POS\n")
                     append("Totale: ${r.total?.let(::euro) ?: "non trovato"}${if (r.total == null) "" else if (r.sure) " — sicuro" else " — da confermare"}\n")
                     if (r.candidates.size > 1) append("Valori trovati: ${r.candidates.joinToString { euro(it) }}\n")
                     append("Data: ${r.date?.split("-")?.reversed()?.joinToString("/") ?: "non trovata"}\n")

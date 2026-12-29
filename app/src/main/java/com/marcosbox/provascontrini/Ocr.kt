@@ -205,7 +205,7 @@ class Ocr(private val m: Model, private val detSide: Int, private val time: Timi
     /** Prima una ricerca veloce; se il totale non è sicuro, una più fine. */
     fun automatic(photo: Img, today: String): Receipt? {
         val quick = Ocr(m, 1280, time, step).receipt(photo, today)
-        if (quick?.sure == true || max(photo.w, photo.h) <= 1400) return quick
+        if (quick?.complete == true || max(photo.w, photo.h) <= 1400) return quick
         val fine = Ocr(m, 2000, time, step).receipt(photo, today) ?: return quick
         return if (quick == null || fine.sure || fine.score > quick.score) fine else quick
     }
