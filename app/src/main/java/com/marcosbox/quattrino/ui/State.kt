@@ -12,6 +12,7 @@ import com.marcosbox.quattrino.data.SHARED_PERSON
 import com.marcosbox.quattrino.data.Storage
 import com.marcosbox.quattrino.data.formatCents
 import com.marcosbox.quattrino.notify.DueAlerts
+import com.marcosbox.quattrino.scan.Scanner
 import com.marcosbox.quattrino.sync.SyncController
 import com.marcosbox.quattrino.sync.SyncHost
 import java.time.LocalDate
@@ -25,6 +26,7 @@ class Toast(val message: String, val undo: (() -> Unit)?)
 /** Stato dell'app: il registro, la sua revisione (per ridisegnare) e le preferenze di questo dispositivo. */
 class AppState(val storage: Storage, private val context: android.content.Context) : SyncHost {
     val sync by lazy { SyncController(context, this) }
+    val scanner by lazy { Scanner(context) }
     override var book by mutableStateOf<Book?>(null)
         private set
     var rev by mutableIntStateOf(0)
@@ -129,19 +131,20 @@ class AppState(val storage: Storage, private val context: android.content.Contex
     /** Al primo avvio, finché non ci sono movimenti. */
     var tutorial by mutableStateOf(!storage.isLocked() && !storage.prefs.getBoolean("tutorial", false) && book?.transactions().isNullOrEmpty())
 
-    /** La scheda sulle persone, una volta sola, per chi usava già l'app. */
-    var news by mutableStateOf(!storage.prefs.getBoolean("newsPeople", false))
+    /** Le schede di novità non ancora viste da chi usava già l'app: si mostrano una alla volta, una volta sola. */
+    var news by mutableStateOf(listOf("newsScan", "newsPeople").filter { !storage.prefs.getBoolean(it, false) })
         private set
 
     fun closeTutorial() {
         tutorial = false
         storage.prefs.edit().putBoolean("tutorial", true).apply()
-        closeNews()
+        while (news.isNotEmpty()) closeNews()
     }
 
     fun closeNews() {
-        news = false
-        storage.prefs.edit().putBoolean("newsPeople", true).apply()
+        val seen = news.firstOrNull() ?: return
+        news = news.drop(1)
+        storage.prefs.edit().putBoolean(seen, true).apply()
     }
 
     // --------------------------------------------------------------------- persone

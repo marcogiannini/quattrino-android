@@ -116,6 +116,7 @@ def swipe():
     sh("input", "swipe", "540", "1600", "540", "500", "500"); time.sleep(2)
 
 t.update(dict(re.findall(r'm\["([^"]+)"\] = "((?:[^"\\]|\\.)*)"', open("app/src/main/java/com/marcosbox/quattrino/ui/TextsPeople.kt", encoding="utf-8").read().split("fun peopleEn")[0])))
+t.update(dict(re.findall(r'm\["([^"]+)"\] = "((?:[^"\\]|\\.)*)"', open("app/src/main/java/com/marcosbox/quattrino/ui/TextsScan.kt", encoding="utf-8").read().split("fun scanEn")[0])))
 def until(label):
     for _ in range(25):
         if any(x.get("text") == label for x in nodes()): return
@@ -142,28 +143,38 @@ def years_data():
 NEWS = '<boolean name="newsPeople" value="true" />'
 def has(x): return any((n.get("text") or "").startswith(x) or n.get("content-desc") == x for n in nodes())
 try:
-    empty = demo("it-IT", LANGS["it-IT"])
-    for k in ["transactions", "budgets", "recurring", "accounts", "goals"]: empty[k] = {}
-    install_data(empty, NEWS); start(); shot("uso/1-vuota")
-    tap(t["app.add"]); tap(t["tr.name"]); shot("uso/2-senza-conti"); assert has(t["tr.need"]), "avviso conti"
-    tap(t["tr.create"]); assert has(t["ac.add"]), "apre i conti"
+    subprocess.run(["adb", "push", "scripts/esempio.jpg", "/sdcard/Pictures/esempio.jpg"], check=True)
+    sh("am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", "file:///sdcard/Pictures/esempio.jpg")
     d = demo("it-IT", LANGS["it-IT"])
-    d["accounts"]["acc2"] = dict(d["accounts"]["acc1"], id="acc2", name="Contanti", openingCents=8500)
-    install_data(d, NEWS); start(); shot("uso/3-panoramica"); assert has(t["bill.open"]), "dividi"
-    swipe(); shot("uso/4-panoramica"); swipe(); shot("uso/5-panoramica")
-    tap(t["app.add"]); tap(t["tr.name"]); time.sleep(1)
-    field = [x for x in nodes() if x.get("class") == "android.widget.EditText"][0]
-    x1, y1, x2, y2 = map(int, re.findall(r"\d+", field.get("bounds")))
-    sh("input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2)); sh("input", "text", "100"); time.sleep(1); sh("input", "keyevent", "4"); time.sleep(1)
-    shot("uso/6-trasferimento"); until(t["common.save"]); tap(t["common.save"])
-    tap(t["nav.tx"]); shot("uso/7-movimenti")
-    row = [n.get("text") for n in nodes() if " → " in (n.get("text") or "")]; assert row, "riga trasferimento"; LOG.append(row[0])
-    tap(row[0]); shot("uso/8-modifica"); assert has(t["tr.edit"]), "modifica"
-    until(t["common.delete"]); tap(t["common.delete"]); tap(t["common.undo"]); assert has(row[0]), "ripristinato"
-    tap(t["tx.filters"]); tap(t["tx.all"]); shot("uso/9-filtro"); tap(t["tr.plural"]); until("1 movimento")
-    tap(t["nav.home"]); time.sleep(1); until(t["ov.recent"]); swipe(); shot("uso/10-recenti"); assert has(t["tr.name"]), "nei recenti"
-    tap(t["nav.settings"]); shot("uso/11-impostazioni"); assert has(t["se.g.data"]), "gruppi"
-    tap(t["se.s.accounts"]); shot("uso/12-conti"); assert has(t["tr.moved"][:20]), "avviso spostati"
+    install_data(d, NEWS); start(); shot("uso/1-novita"); assert has(t["tut.title6"]), "novità"
+    tap(t["tut.tryScan"]); shot("uso/2-nuovo"); assert has(t["sc.help"][:30]), "aiuto"
+    tap(t["sc.read"]); shot("uso/3-scarica"); tap(t["sc.get"]); shot("uso/4-scarico")
+    for _ in range(40):
+        if has(t["sc.shoot"]): break
+        time.sleep(3)
+    shot("uso/5-scegli")
+    def scan():
+        tap(t["sc.choose"]); time.sleep(4); shot("uso/6-galleria")
+        pic = [x for x in nodes() if (x.get("content-desc") or "").startswith(("Photo taken", "Foto scattata", "Media"))]
+        LOG.append(repr([x.get("content-desc") for x in nodes() if x.get("content-desc")]))
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", pic[0].get("bounds"))); sh("input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2)); time.sleep(1); shot("uso/7-leggo")
+        t0 = time.time()
+        while time.time() - t0 < 120 and not has(t["sc.done"][:20]): time.sleep(2)
+        LOG.append(f"lettura entro {time.time() - t0:.0f} s")
+    scan(); shot("uso/8-letto"); assert has("6,50"), "importo"
+    swipe(); shot("uso/9-letto"); assert has("Bar Esempio"), "negozio"
+    until(t["common.save"]); shot("uso/10-letto"); tap(t["common.save"])
+    tap(t["nav.tx"]); shot("uso/11-movimenti"); assert has("Bar Esempio"), "salvato"
+    tap(t["app.add"]); tap(t["sc.read"]); scan(); until(t["common.save"]); shot("uso/12-doppione"); assert has("C’è già una spesa"), "doppione"
+    tap(t["common.cancel"]); tap(t["nav.settings"]); tap(t["se.s.data"]); until(t["sc.modelDelete"]); shot("uso/13-dati"); tap(t["sc.modelDelete"]); assert not has(t["sc.modelDelete"]), "eliminato"
+    # Fotocamera: si apre senza chiedere permessi all'app.
+    tap(t["nav.home"]); start(); tap(t["app.add"]); tap(t["sc.read"]); assert has(t["sc.get"]), "di nuovo da scaricare"
+    # Prima installazione: tutte le schede.
+    install_data(d, NEWS); sh("run-as", PKG, "rm", "-f", "files/quattrino.json", "shared_prefs/app.xml"); start()
+    for i in range(6):
+        shot(f"uso/schede-{i + 1}"); LOG.append(repr([x.get("text") for x in nodes() if x.get("text")][:1]))
+        if i < 5: tap(t["tut.next"])
+    tap(t["tut.start"]); assert not has(t["tut.title6"]) and not has(t["tut.title5"]), "nessuna novità dopo le schede"
     result = "ok"
 except BaseException as e:
     result = f"errore: {e!r}"; shot("uso/errore"); LOG.append(repr([x.get("text") or x.get("content-desc") for x in nodes() if x.get("text") or x.get("content-desc")]))

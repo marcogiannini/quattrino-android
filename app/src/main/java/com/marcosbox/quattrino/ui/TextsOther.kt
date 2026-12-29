@@ -74,7 +74,7 @@ private fun fr0(m: HashMap<String, String>) {
     m["tut.title1"] = "Bienvenue dans Quattrino"
     m["tut.text1"] = "Notez vos revenus et vos dépenses et voyez où va votre argent. Quelques secondes par jour suffisent."
     m["tut.title2"] = "Ajouter une opération"
-    m["tut.text2"] = "Touchez +, saisissez le montant, choisissez la catégorie et enregistrez. « Plus » affiche toutes les catégories."
+    m["tut.text2"] = "Touchez +, saisissez le montant, choisissez la catégorie et enregistrez. Les transferts entre vos comptes s’ajoutent de la même façon."
     m["tut.title3"] = "Gardez le contrôle"
     m["tut.text3"] = "Statistiques montre où vous dépensez et Budget fixe une limite mensuelle. Les dépenses récurrentes se règlent dans Paramètres."
     m["tut.title4"] = "Protégez vos données"
@@ -552,7 +552,7 @@ private fun fr4(m: HashMap<String, String>) {
     m["toggle.on"] = "Activé"
 }
 
-internal val FR: Map<String, String> = HashMap<String, String>().also { m -> fr0(m); fr1(m); fr2(m); fr3(m); fr4(m); billFr(m); peopleFr(m) }
+internal val FR: Map<String, String> = HashMap<String, String>().also { m -> fr0(m); fr1(m); fr2(m); fr3(m); fr4(m); billFr(m); peopleFr(m); scanFr(m) }
 
 private fun es0(m: HashMap<String, String>) {
     m["about.title"] = "Acerca de"
@@ -626,7 +626,7 @@ private fun es0(m: HashMap<String, String>) {
     m["tut.title1"] = "Te damos la bienvenida a Quattrino"
     m["tut.text1"] = "Apunta ingresos y gastos y mira adónde va tu dinero. Bastan unos segundos al día."
     m["tut.title2"] = "Registra un movimiento"
-    m["tut.text2"] = "Toca +, escribe el importe, elige la categoría y guarda. Con «Más» ves todas las categorías."
+    m["tut.text2"] = "Toca +, escribe el importe, elige la categoría y guarda. Los traspasos entre tus cuentas se añaden igual."
     m["tut.title3"] = "Ten todo bajo control"
     m["tut.text3"] = "En Estadísticas ves en qué gastas y en Presupuesto fijas un límite mensual. Los gastos periódicos se configuran en Ajustes."
     m["tut.title4"] = "Protege tus datos"
@@ -1104,7 +1104,7 @@ private fun es4(m: HashMap<String, String>) {
     m["toggle.on"] = "Activado"
 }
 
-internal val ES: Map<String, String> = HashMap<String, String>().also { m -> es0(m); es1(m); es2(m); es3(m); es4(m); billEs(m); peopleEs(m) }
+internal val ES: Map<String, String> = HashMap<String, String>().also { m -> es0(m); es1(m); es2(m); es3(m); es4(m); billEs(m); peopleEs(m); scanEs(m) }
 
 private fun de0(m: HashMap<String, String>) {
     m["about.title"] = "Über die App"
@@ -1178,7 +1178,7 @@ private fun de0(m: HashMap<String, String>) {
     m["tut.title1"] = "Willkommen bei Quattrino"
     m["tut.text1"] = "Erfasse Einnahmen und Ausgaben und sieh, wohin dein Geld fließt. Ein paar Sekunden am Tag genügen."
     m["tut.title2"] = "Buchung erfassen"
-    m["tut.text2"] = "Tippe auf +, gib den Betrag ein, wähle die Kategorie und speichere. „Mehr“ zeigt alle Kategorien."
+    m["tut.text2"] = "Tippe auf +, gib den Betrag ein, wähle die Kategorie und speichere. Umbuchungen zwischen deinen Konten erfasst du genauso."
     m["tut.title3"] = "Alles im Blick"
     m["tut.text3"] = "Statistik zeigt, wofür du Geld ausgibst, und unter Budget legst du ein Monatslimit fest. Wiederkehrende Ausgaben richtest du in den Einstellungen ein."
     m["tut.title4"] = "Schütze deine Daten"
@@ -1656,4 +1656,4 @@ private fun de4(m: HashMap<String, String>) {
     m["toggle.on"] = "An"
 }
 
-internal val DE: Map<String, String> = HashMap<String, String>().also { m -> de0(m); de1(m); de2(m); de3(m); de4(m); billDe(m); peopleDe(m) }
+internal val DE: Map<String, String> = HashMap<String, String>().also { m -> de0(m); de1(m); de2(m); de3(m); de4(m); billDe(m); peopleDe(m); scanDe(m) }

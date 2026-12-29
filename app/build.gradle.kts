@@ -14,8 +14,8 @@ android {
         applicationId = "com.marcosbox.quattrino"
         minSdk = 26
         targetSdk = 36
-        versionCode = 18
-        versionName = "0.13.0"
+        versionCode = 19
+        versionName = "0.14.0"
     }
 
     // La chiave di caricamento non sta nel repository: arriva dai segreti di GitHub.
@@ -55,6 +55,8 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     // Solo per chiedere il permesso di usare la cartella dell'app su Google Drive.
     implementation("com.google.android.gms:play-services-auth:21.3.0")
+    // Motore per la lettura degli scontrini sul telefono (il modello si scarica a parte, su richiesta).
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250517")
 }
