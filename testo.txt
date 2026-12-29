@@ -1,0 +1,99 @@
+Prova scontrini 3
+---
+App di prova, separata da Quattrino. Legge lo scontrino sul telefono: non ha accesso a Internet, quindi la foto non può uscire da qui.
+---
+Scatta una foto
+---
+Scegli una foto
+---
+Prova con un esempio finto
+---
+Confronta tre modi di leggere (più lento)
+---
+Finito.
+---
+Google sdk_gphone64_x86_64, Android 14, x86_64
+Foto 1000×1400
+
+■ Automatico (31 MB)
+TEMPO TOTALE: 13,5 s
+(modello 1,1 s, ricerca 6,0 s, lettura 6,4 s; 31 scritte, 1 passaggi, memoria 97 MB)
+Totale: 6,50 € — sicuro
+Data: 28/12/2026
+Pagamento: elettronico
+Negozio: BAR ESEMPIO
+Testo letto:
+  BAR ESEMPIO
+  DI PROVA NON REALE
+  VIA INVENTATA 1 ROMA
+  P.IVA 00000000000
+  DOCUMENTO COMMERCIALE
+  di vendita o prestazione
+  DESCRIZIONE IVA Prezzo(€)
+  Caffe' 10% 1,20
+  Cornetto 10% 1,50
+  Spremuta 10% 3,80
+  TOTALE COMPLESSIVO 6,50
+  di cui IVA 0,59
+  Pagamento contante 0,00
+  Pagamento elettronico 6,50
+  Importo pagato 6,50
+  28-12-2026 09:14
+  DOCUMENTO N. 0001-0001
+  ESEMPIO, NON VALIDO
+
+■ Ricerca fine (31 MB)
+TEMPO TOTALE: 11,7 s
+(modello 1,1 s, ricerca 4,1 s, lettura 6,6 s; 31 scritte, 1 passaggi, memoria 127 MB)
+Totale: 6,50 € — sicuro
+Data: 28/12/2026
+Pagamento: elettronico
+Negozio: BAR ESEMPIO
+Testo letto:
+  BAR ESEMPIO
+  DI PROVA NON REALE
+  VIA INVENTATA 1 ROMA
+  P.IVA 00000000000
+  DOCUMENTO COMMERCIALE
+  di vendita o prestazione
+  DESCRIZIONE IVA Prezzo(€)
+  Caffe' 10% 1,20
+  Cornetto 10% 1,50
+  Spremuta 10% 3,80
+  TOTALE COMPLESSIVO 6,50
+  di cui IVA 0,59
+  Pagamento contante 0,00
+  Pagamento elettronico 6,50
+  Importo pagato 6,50
+  28-12-2026 09:14
+  DOCUMENTO N. 0001-0001
+  ESEMPIO, NON VALIDO
+
+■ Leggero (13 MB)
+TEMPO TOTALE: 7,5 s
+(modello 0,6 s, ricerca 2,7 s, lettura 4,2 s; 31 scritte, 1 passaggi, memoria 79 MB)
+Totale: 6,50 € — sicuro
+Data: 28/12/2026
+Pagamento: elettronico
+Negozio: BAR ESEMPIO
+Testo letto:
+  BAR ESEMPIO
+  DI PROVA NON REALE
+  VIA INVENTATA 1ROMA
+  P.IVA 00000000000
+  DOCUMENTO COMMERCIALE
+  di vendita o prestazione
+  DESCRIZIONE IVA Prezzo(E)
+  Caffe' 10% 1,20
+  Cornetto 10% 1,50
+  Spremuta 10% 3,80
+  TOTALE COMPLESSIVO 6,50
+  di cui IVA 0,59
+  Pagamento contante 0,00
+  Pagamento elettronico 6,50
+  Importo pagato 6,50
+  28-12-2026 09:14
+  D0CUMENTO N.0001-0001
+  ESEMPIO,NON VALIDO
+
+CRASH:
