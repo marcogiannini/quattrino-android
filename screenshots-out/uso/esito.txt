@@ -1,2 +1,3 @@
-ok
+errore: KeyError('tr.name')
+['Drag handle', 'Nuovo movimento', 'Uscita', 'Entrata', 'Importo (EUR)', 'Data', '29 dic 2026', 'Oggi', 'Ieri', 'Categoria', 'Alimentari', 'Ristoranti e bar', 'Trasporti', 'Auto e carburante', 'Casa', 'Utenze', 'Telefono e internet', 'Salute', 'Altro', 'Dividi in più categorie', 'Metodo di pagamento', 'Non indicato', '▾']
 CRASH:
