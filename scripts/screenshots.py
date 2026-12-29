@@ -160,7 +160,7 @@ try:
     row = [n.get("text") for n in nodes() if " → " in (n.get("text") or "")]; assert row, "riga trasferimento"; LOG.append(row[0])
     tap(row[0]); shot("uso/8-modifica"); assert has(t["tr.edit"]), "modifica"
     until(t["common.delete"]); tap(t["common.delete"]); assert not has(row[0]), "eliminato"; tap(t["common.undo"]); assert has(row[0]), "ripristinato"
-    tap(t["tx.filters"]); tap(t["tx.all"]); shot("uso/9-filtro"); tap(t["tr.plural"]); assert has("1 movimento"), "filtro"
+    tap(t["tx.filters"]); tap(t["tx.all"]); shot("uso/9-filtro"); tap(t["tr.plural"]); until("1 movimento")
     tap(t["nav.home"]); time.sleep(1); until(t["ov.recent"]); swipe(); shot("uso/10-recenti"); assert has(row[0]), "nei recenti"
     tap(t["nav.settings"]); shot("uso/11-impostazioni"); assert has(t["se.g.data"]), "gruppi"
     tap(t["se.s.accounts"]); shot("uso/12-conti"); assert has(t["tr.moved"][:20]), "avviso spostati"
