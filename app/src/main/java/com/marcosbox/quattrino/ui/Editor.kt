@@ -138,10 +138,14 @@ fun TransactionSheet(app: AppState, tx: Tx?, draft: BillDraft? = null, copy: Tx?
         categoryOptions(book, income, src?.takeIf { it.income == income }?.categoryId).sortedByDescending { used[it.id] ?: 0 }
     }
     var categoryId by remember { mutableStateOf(src?.categoryId ?: "") }
+    // Ciò che si è ricavato dallo scontrino, per dire che cosa controllare.
+    var scanned by remember { mutableStateOf<Receipt?>(null) }
     // Per un movimento nuovo la nota suggerisce la categoria, finché non se ne sceglie una a mano.
     var picked by remember { mutableStateOf(src != null) }
-    val suggested = remember(picked, note, income, options) {
+    val suggested = remember(picked, note, income, options, scanned) {
         if (picked) null else suggestCategory(note, income, previous, options.map { it.id }.toSet())
+            // Un negozio mai visto: si prova con le parole del nome ("Bar…", "Farmacia…").
+            ?: if (scanned?.shop != null && !income) guessCategory(note, false, options)?.takeIf { id -> options.any { it.id == id } } else null
     }
     val effective = suggested ?: options.firstOrNull { it.id == categoryId }?.id ?: options.firstOrNull()?.id ?: ""
     fun nameOf(id: String) = app.categoryName(options.firstOrNull { it.id == id })
@@ -160,8 +164,6 @@ fun TransactionSheet(app: AppState, tx: Tx?, draft: BillDraft? = null, copy: Tx?
     }
     fun accountOptions(current: String) = (if (accounts.none { it.id == current }) listOf(current to "—") else emptyList()) + balances
 
-    // Ciò che si è ricavato dallo scontrino, per dire che cosa controllare.
-    var scanned by remember { mutableStateOf<Receipt?>(null) }
     // Scontrino e ricevuta del POS dello stesso acquisto: si avvisa, non si blocca.
     val twin = scanned?.let { parseCents(amount) }?.let { c -> previous.firstOrNull { !it.income && it.cents == c && it.date == date } }
 

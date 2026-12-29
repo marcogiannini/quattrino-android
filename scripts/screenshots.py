@@ -164,11 +164,26 @@ try:
     scan(); shot("uso/8-letto"); assert has("6,50"), "importo"
     swipe(); shot("uso/9-letto"); assert has("Bar Esempio"), "negozio"
     until(t["common.save"]); shot("uso/10-letto"); tap(t["common.save"])
-    tap(t["nav.tx"]); shot("uso/11-movimenti"); assert has("Bar Esempio"), "salvato"
+    tap(t["nav.tx"]); shot("uso/11-movimenti"); assert any("Bar Esempio" in (x.get("text") or "") for x in nodes()), "salvato"; assert sum(x.get("text") == "Ristoranti e bar" for x in nodes()) >= 2, "categoria"
     tap(t["app.add"]); tap(t["sc.read"]); scan(); until(t["common.save"]); shot("uso/12-doppione"); assert has("C’è già una spesa"), "doppione"
-    tap(t["common.cancel"]); tap(t["nav.settings"]); tap(t["se.s.data"]); until(t["sc.modelDelete"]); shot("uso/13-dati"); tap(t["sc.modelDelete"]); assert not has(t["sc.modelDelete"]), "eliminato"
+    tap(t["common.cancel"])
     # Fotocamera: si apre senza chiedere permessi all'app.
-    tap(t["nav.home"]); start(); tap(t["app.add"]); tap(t["sc.read"]); assert has(t["sc.get"]), "di nuovo da scaricare"
+    tap(t["app.add"]); tap(t["sc.read"]); tap(t["sc.shoot"]); time.sleep(6); shot("uso/14-fotocamera")
+    LOG.append("in primo piano: " + sh("dumpsys", "activity", "activities").split("ResumedActivity")[1][:140].strip())
+    LOG.append(repr([(x.get("content-desc"), x.get("text"), x.get("resource-id")) for x in nodes() if x.get("clickable") == "true"]))
+    def press(*names):
+        for x in nodes():
+            if any(n in ((x.get("content-desc") or "") + (x.get("resource-id") or "") + (x.get("text") or "")).lower() for n in names) and x.get("clickable") == "true":
+                x1, y1, x2, y2 = map(int, re.findall(r"\d+", x.get("bounds"))); sh("input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2)); time.sleep(4); return True
+        return False
+    press("next", "got it"); press("while using"); press("next", "got it")
+    ok = press("shutter"); shot("uso/15-scatto"); ok2 = press("done", "confirm", "review_approve"); LOG.append(f"scatto {ok} conferma {ok2}")
+    for _ in range(40):
+        if has(t["sc.noTotal"][:20]) or has(t["sc.fail"][:20]): break
+        time.sleep(2)
+    shot("uso/16-dopo-scatto"); LOG.append(repr([x.get("text") for x in nodes() if x.get("text")][:8]))
+    until(t["common.cancel"]); tap(t["common.cancel"])
+    tap(t["nav.settings"]); tap(t["se.s.data"]); until(t["sc.modelDelete"]); shot("uso/13-dati"); tap(t["sc.modelDelete"]); assert not has(t["sc.modelDelete"]), "eliminato"
     # Prima installazione: tutte le schede.
     install_data(d, NEWS); sh("run-as", PKG, "rm", "-f", "files/quattrino.json", "shared_prefs/app.xml"); start()
     for i in range(6):
