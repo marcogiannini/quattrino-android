@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- La rete serve solo se si attiva la sincronizzazione. -->
+    <!-- La rete serve solo per la sincronizzazione, se la si attiva, e per scaricare il modello che legge gli scontrini, se lo si chiede. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Avvisi delle scadenze: richiesti solo se li si attiva. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -45,5 +45,9 @@
                 <action android:name="android.intent.action.TIME_SET" />
             </intent-filter>
         </receiver>
+        <!-- Consegna alla fotocamera il posto in cui salvare lo scatto: per questo non serve il permesso "Fotocamera". -->
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.scan" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/scan_paths" />
+        </provider>
     </application>
 </manifest>

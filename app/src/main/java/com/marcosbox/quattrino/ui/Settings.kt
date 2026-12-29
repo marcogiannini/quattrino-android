@@ -88,6 +88,7 @@ fun Settings(app: AppState, section: String?, onSection: (String?) -> Unit, focu
             BackupPanel(app)
             ImportPanel(app)
             DuplicatesPanel(app)
+            ScanPanel(app)
         }
         "security" -> {
             LockPanel(app)

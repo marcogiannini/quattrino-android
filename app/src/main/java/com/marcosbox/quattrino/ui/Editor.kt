@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marcosbox.quattrino.data.*
+import com.marcosbox.quattrino.scan.Receipt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -109,6 +110,7 @@ fun categoryOptions(book: Book, income: Boolean, current: String?): List<Categor
     return if (kept != null && list.none { it.id == kept.id }) listOf(kept) + list else list
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TransactionSheet(app: AppState, tx: Tx?, draft: BillDraft? = null, copy: Tx? = null, transfer: Transfer? = null, onDuplicate: (Tx) -> Unit = {}, onAccounts: () -> Unit = {}, onClose: () -> Unit) {
     // `copy`: il movimento di cui il nuovo è una copia, con la data di oggi.
@@ -136,10 +138,14 @@ fun TransactionSheet(app: AppState, tx: Tx?, draft: BillDraft? = null, copy: Tx?
         categoryOptions(book, income, src?.takeIf { it.income == income }?.categoryId).sortedByDescending { used[it.id] ?: 0 }
     }
     var categoryId by remember { mutableStateOf(src?.categoryId ?: "") }
+    // Ciò che si è ricavato dallo scontrino, per dire che cosa controllare.
+    var scanned by remember { mutableStateOf<Receipt?>(null) }
     // Per un movimento nuovo la nota suggerisce la categoria, finché non se ne sceglie una a mano.
     var picked by remember { mutableStateOf(src != null) }
-    val suggested = remember(picked, note, income, options) {
+    val suggested = remember(picked, note, income, options, scanned) {
         if (picked) null else suggestCategory(note, income, previous, options.map { it.id }.toSet())
+            // Un negozio mai visto: si prova con le parole del nome ("Bar…", "Farmacia…").
+            ?: if (scanned?.shop != null && !income) guessCategory(note, false, options)?.takeIf { id -> options.any { it.id == id } } else null
     }
     val effective = suggested ?: options.firstOrNull { it.id == categoryId }?.id ?: options.firstOrNull()?.id ?: ""
     fun nameOf(id: String) = app.categoryName(options.firstOrNull { it.id == id })
@@ -158,6 +164,9 @@ fun TransactionSheet(app: AppState, tx: Tx?, draft: BillDraft? = null, copy: Tx?
     }
     fun accountOptions(current: String) = (if (accounts.none { it.id == current }) listOf(current to "—") else emptyList()) + balances
 
+    // Scontrino e ricevuta del POS dello stesso acquisto: si avvisa, non si blocca.
+    val twin = scanned?.let { parseCents(amount) }?.let { c -> previous.firstOrNull { !it.income && it.cents == c && it.date == date } }
+
     Sheet(app.t(if (transfer != null) "tr.edit" else if (tx != null) "sheet.edit" else "sheet.new"), onClose) {
         if (tx?.recurringId != null) Muted(app.t("sheet.fromRecurring"))
         if (transfer == null) {
@@ -172,6 +181,31 @@ fun TransactionSheet(app: AppState, tx: Tx?, draft: BillDraft? = null, copy: Tx?
             Muted(app.t("tr.need"))
             Btn(app.t("tr.create"), Modifier.fillMaxWidth(), primary = true, onClick = onAccounts)
             return@Sheet
+        }
+        if (src == null && draft == null && !moving && !income) {
+            // Ciò che si scrive a mano mentre la lettura è in corso non viene sostituito.
+            var before by remember { mutableStateOf(listOf<Any?>()) }
+            ScanField(app, onStart = { before = listOf(amount, date, note, payment); scanned = null }, onPhoto = { receiptId = it }, onBusy = { busy = it }) { r ->
+                scanned = r
+                r.total?.let { if (amount == before[0]) amount = centsToInput(it.toLong()) }
+                r.date?.let { if (date == before[1]) date = LocalDate.parse(it) }
+                r.shop?.let { if (note == before[2] && note.isBlank()) note = shopName(it, app.locale) }
+                if (payment == before[3]) when (r.pay) {
+                    "cash" -> payment = "cash"
+                    // Lo scontrino non dice quale carta: si tiene l'ultima usata.
+                    "card" -> if (payment !in CARDS) payment = previous.firstOrNull { it.payment in CARDS }?.payment ?: "debit"
+                }
+            }
+            scanned?.let { r ->
+                Small(app.t(if (r.refused) "sc.refused" else if (r.total == null) "sc.noTotal" else if (r.sure) "sc.done" else "sc.check"), if (r.sure) C.text else C.accentInk)
+                if (r.date == null) Muted(app.t("sc.noDate"))
+                if (!r.sure && r.candidates.size > 1) {
+                    Muted(app.t("sc.pick"))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (c in r.candidates) Chip(app.money(c.toLong()), parseCents(amount) == c.toLong()) { amount = centsToInput(c.toLong()) }
+                    }
+                }
+            }
         }
         Field(app.t("sheet.amount", "currency" to app.currency), amount, { amount = it }, number = true, placeholder = "0,00", big = true, max = 16)
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -221,6 +255,7 @@ fun TransactionSheet(app: AppState, tx: Tx?, draft: BillDraft? = null, copy: Tx?
         else if (suggested != null) Muted(app.t("sheet.suggested", "name" to nameOf(suggested)))
         if (!moving) ReceiptField(app, receiptId, { receiptId = it }) { busy = it }
         if (tx != null) Btn(app.t("sheet.duplicate"), small = true) { onDuplicate(tx) }
+        if (twin != null) ErrorText(app.t("sc.twice", "amount" to app.money(twin.cents), "name" to twin.note.ifEmpty { app.categoryName(book.categories().firstOrNull { it.id == twin.categoryId }) }))
         ErrorText(error)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (transfer != null) Btn(app.t("common.delete"), danger = true) {
@@ -259,20 +294,24 @@ fun TransactionSheet(app: AppState, tx: Tx?, draft: BillDraft? = null, copy: Tx?
     }
 }
 
-/** Riduce la foto a 1600 px di lato e la comprime in JPEG (senza i dati di posizione dell'originale). */
-private fun shrink(context: Context, uri: Uri): ByteArray {
-    val bitmap: Bitmap = if (android.os.Build.VERSION.SDK_INT >= 28) {
+/** Apre una foto riducendola, se serve, a `side` punti di lato. */
+internal fun decode(context: Context, uri: Uri, side: Int): Bitmap =
+    if (android.os.Build.VERSION.SDK_INT >= 28) {
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
-            val side = maxOf(info.size.width, info.size.height)
-            if (side > 1600) decoder.setTargetSize(info.size.width * 1600 / side, info.size.height * 1600 / side)
+            val long = maxOf(info.size.width, info.size.height)
+            if (long > side) decoder.setTargetSize(info.size.width * side / long, info.size.height * side / long)
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
         }
     } else {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, bounds) }
-        val opts = BitmapFactory.Options().apply { inSampleSize = maxOf(1, maxOf(bounds.outWidth, bounds.outHeight) / 1600) }
+        val opts = BitmapFactory.Options().apply { inSampleSize = maxOf(1, maxOf(bounds.outWidth, bounds.outHeight) / side) }
         context.contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, opts)!! }
     }
+
+/** Riduce la foto a 1600 px di lato e la comprime in JPEG (senza i dati di posizione dell'originale). */
+internal fun shrink(context: Context, uri: Uri): ByteArray {
+    val bitmap = decode(context, uri, 1600)
     // Il server accetta foto fino a 700 KB: se serve si riduce ancora.
     var picture = bitmap
     while (true) {

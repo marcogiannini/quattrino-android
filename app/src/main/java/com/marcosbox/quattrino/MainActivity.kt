@@ -60,6 +60,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onDestroy() {
         app.sync.close()
+        app.scanner.close()
         super.onDestroy()
     }
 

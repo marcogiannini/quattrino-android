@@ -155,11 +155,16 @@ fun App(app: AppState) {
         editor = EditorRequest(null, draft)
     }
     if (app.tutorial && editor == null) Tutorial(app) { app.closeTutorial() }
-    else if (app.news && editor == null && !bill) News(app) { open ->
-        app.closeNews()
-        if (open) {
-            focus = "people"
-            openSettings("accounts")
+    else app.news.firstOrNull()?.takeIf { editor == null && !bill }?.let { news ->
+        key(news) {
+            News(app, news) { open ->
+                app.closeNews()
+                if (open && news == "newsScan") editor = EditorRequest(null)
+                else if (open) {
+                    focus = "people"
+                    openSettings("accounts")
+                }
+            }
         }
     }
 }

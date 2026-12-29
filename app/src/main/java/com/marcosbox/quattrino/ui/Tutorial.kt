@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** Icona e numero dei testi (`tut.title…`, `tut.text…`) di ogni scheda. */
-private val SLIDES = listOf("house" to 1, "plus" to 2, "chart-column" to 3, "users" to 5, "cloud" to 4)
+private val SLIDES = listOf("house" to 1, "plus" to 2, "receipt-euro" to 6, "chart-column" to 3, "users" to 5, "cloud" to 4)
 
 /** Schede di benvenuto, a tutto schermo: al primo avvio o su richiesta dalle Impostazioni. */
 @Composable
@@ -31,13 +31,14 @@ fun Tutorial(app: AppState, onClose: () -> Unit) {
     }
 }
 
-/** La sola scheda sulle persone, una volta, per chi ha già l'app. `onClose(true)` = apri le impostazioni. */
+/** Una sola scheda di novità, una volta, per chi ha già l'app. `onClose(true)` = apri ciò di cui parla. */
 @Composable
-fun News(app: AppState, onClose: (Boolean) -> Unit) {
+fun News(app: AppState, news: String, onClose: (Boolean) -> Unit) {
     BackHandler { onClose(false) }
-    Slide(app, "users", 5, app.t("tut.news")) {
+    val scan = news == "newsScan"
+    Slide(app, if (scan) "receipt-euro" else "users", if (scan) 6 else 5, app.t("tut.news")) {
         Btn(app.t("tut.later")) { onClose(false) }
-        Btn(app.t("tut.openPeople"), primary = true) { onClose(true) }
+        Btn(app.t(if (scan) "tut.tryScan" else "tut.openPeople"), primary = true) { onClose(true) }
     }
 }
 

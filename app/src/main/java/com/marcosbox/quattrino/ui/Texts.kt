@@ -171,7 +171,7 @@ private fun it1(m: HashMap<String, String>) {
     m["tut.title1"] = "Benvenuto in Quattrino"
     m["tut.text1"] = "Segna entrate e spese e guarda dove vanno i tuoi soldi. Bastano pochi secondi al giorno."
     m["tut.title2"] = "Registra un movimento"
-    m["tut.text2"] = "Tocca +, scrivi l’importo, scegli la categoria e salva. Con “Altro” vedi tutte le categorie."
+    m["tut.text2"] = "Tocca +, scrivi l’importo, scegli la categoria e salva. Allo stesso modo registri i trasferimenti tra i tuoi conti."
     m["tut.title3"] = "Tieni tutto sotto controllo"
     m["tut.text3"] = "In Statistiche vedi dove spendi e in Budget fissi un limite mensile. Le spese che si ripetono si impostano in Impostazioni."
     m["tut.title4"] = "Proteggi i tuoi dati"
@@ -551,7 +551,7 @@ private fun it4(m: HashMap<String, String>) {
     m["toggle.on"] = "Attivo"
 }
 
-internal val IT: Map<String, String> = HashMap<String, String>().also { m -> it0(m); it1(m); it2(m); it3(m); it4(m); billIt(m); peopleIt(m) }
+internal val IT: Map<String, String> = HashMap<String, String>().also { m -> it0(m); it1(m); it2(m); it3(m); it4(m); billIt(m); peopleIt(m); scanIt(m) }
 
 private fun en0(m: HashMap<String, String>) {
     m["about.title"] = "About"
@@ -722,7 +722,7 @@ private fun en1(m: HashMap<String, String>) {
     m["tut.title1"] = "Welcome to Quattrino"
     m["tut.text1"] = "Log income and expenses and see where your money goes. It takes a few seconds a day."
     m["tut.title2"] = "Add an entry"
-    m["tut.text2"] = "Tap +, type the amount, pick a category and save. “More” shows every category."
+    m["tut.text2"] = "Tap +, type the amount, pick a category and save. Transfers between your accounts work the same way."
     m["tut.title3"] = "Stay on top of it"
     m["tut.text3"] = "Statistics shows where you spend and Budget sets a monthly limit. Recurring expenses are set up in Settings."
     m["tut.title4"] = "Keep your data safe"
@@ -1102,4 +1102,4 @@ private fun en4(m: HashMap<String, String>) {
     m["toggle.on"] = "On"
 }
 
-internal val EN: Map<String, String> = HashMap<String, String>().also { m -> en0(m); en1(m); en2(m); en3(m); en4(m); billEn(m); peopleEn(m) }
+internal val EN: Map<String, String> = HashMap<String, String>().also { m -> en0(m); en1(m); en2(m); en3(m); en4(m); billEn(m); peopleEn(m); scanEn(m) }
