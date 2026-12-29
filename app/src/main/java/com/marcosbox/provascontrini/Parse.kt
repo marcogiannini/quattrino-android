@@ -73,7 +73,9 @@ fun parse(words: List<Word>, today: String): Receipt {
             iso.takeIf { runCatching { LocalDate.parse(it) }.isSuccess && it <= today && it > "2015" }
         }
     }
-    val pay = if (iE >= 0 && iC < 0) "card" else if (iC >= 0 && iE < 0) "cash" else null
+    // Alcune casse stampano sempre le due righe, con 0,00 su quella non usata.
+    fun used(i: Int) = i >= 0 && amounts(t[i]).lastOrNull() != 0
+    val pay = if (used(iE) && !used(iC)) "card" else if (used(iC) && !used(iE)) "cash" else null
     val doc = find("DOCUMENTO COMMERCIALE")
     val end = listOf(find("DOCUMENTO COMMERCIALE", .35), find("DI VENDITA O PRESTAZIONE", .35), find("DESCRIZIONE")).filter { it > 0 }.minOrNull() ?: 0
     val shop = t.take(end).firstOrNull { l -> norm(l).count { it in 'A'..'Z' } >= 4 && !NOT_SHOP.containsMatchIn(l) }
