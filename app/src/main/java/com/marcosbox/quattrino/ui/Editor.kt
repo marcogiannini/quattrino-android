@@ -110,15 +110,15 @@ fun categoryOptions(book: Book, income: Boolean, current: String?): List<Categor
 }
 
 @Composable
-fun TransactionSheet(app: AppState, tx: Tx?, draft: BillDraft? = null, copy: Tx? = null, onDuplicate: (Tx) -> Unit = {}, onClose: () -> Unit) {
+fun TransactionSheet(app: AppState, tx: Tx?, draft: BillDraft? = null, copy: Tx? = null, transfer: Transfer? = null, onDuplicate: (Tx) -> Unit = {}, onAccounts: () -> Unit = {}, onClose: () -> Unit) {
     // `copy`: il movimento di cui il nuovo è una copia, con la data di oggi.
     val src = tx ?: copy
     val book = app.book ?: return
     val previous = remember { book.transactions() }
     var income by remember { mutableStateOf(src?.income ?: false) }
-    var amount by remember { mutableStateOf((src?.cents ?: draft?.cents)?.let { centsToInput(it) } ?: "") }
-    var date by remember { mutableStateOf(tx?.date ?: LocalDate.now()) }
-    var note by remember { mutableStateOf(src?.note ?: draft?.note ?: "") }
+    var amount by remember { mutableStateOf((src?.cents ?: transfer?.cents ?: draft?.cents)?.let { centsToInput(it) } ?: "") }
+    var date by remember { mutableStateOf(tx?.date ?: transfer?.date ?: LocalDate.now()) }
+    var note by remember { mutableStateOf(src?.note ?: transfer?.note ?: draft?.note ?: "") }
     // Per un movimento nuovo si propongono l'ultimo metodo e l'ultimo conto usati.
     var payment by remember { mutableStateOf(if (src != null) src.payment else previous.firstOrNull()?.payment) }
     var accountId by remember {
@@ -147,9 +147,32 @@ fun TransactionSheet(app: AppState, tx: Tx?, draft: BillDraft? = null, copy: Tx?
     var parts by remember { mutableStateOf(listOf<Pair<String, String>>()) }
     val rest = (parseCents(amount) ?: 0L) - parts.sumOf { parseCents(it.second) ?: 0L }
 
-    Sheet(app.t(if (tx != null) "sheet.edit" else "sheet.new"), onClose) {
+    var moving by remember { mutableStateOf(transfer != null) }
+    val accounts = remember(app.rev) { book.accounts() }
+    var fromId by remember { mutableStateOf(transfer?.fromId ?: accounts.getOrNull(0)?.id ?: "") }
+    var toId by remember { mutableStateOf(transfer?.toId ?: accounts.getOrNull(1)?.id ?: "") }
+    val needAccounts = moving && transfer == null && accounts.size < 2
+    val balances = remember(app.rev) {
+        val transfers = book.transfers()
+        accounts.map { it.id to "${it.name} · ${app.money(accountBalance(it, previous, transfers, LocalDate.now()))}" }
+    }
+    fun accountOptions(current: String) = (if (accounts.none { it.id == current }) listOf(current to "—") else emptyList()) + balances
+
+    Sheet(app.t(if (transfer != null) "tr.edit" else if (tx != null) "sheet.edit" else "sheet.new"), onClose) {
         if (tx?.recurringId != null) Muted(app.t("sheet.fromRecurring"))
-        Segmented(listOf(false to app.t("common.expenseSingle"), true to app.t("common.incomeSingle")), income) { income = it }
+        if (transfer == null) {
+            val kinds = listOf("expense" to app.t("common.expenseSingle"), "income" to app.t("common.incomeSingle"))
+            Segmented(if (src == null && draft == null) kinds + ("transfer" to app.t("tr.name")) else kinds, if (moving) "transfer" else if (income) "income" else "expense", fit = src == null && draft == null) {
+                moving = it == "transfer"
+                if (!moving) income = it == "income"
+                error = ""
+            }
+        }
+        if (needAccounts) {
+            Muted(app.t("tr.need"))
+            Btn(app.t("tr.create"), Modifier.fillMaxWidth(), primary = true, onClick = onAccounts)
+            return@Sheet
+        }
         Field(app.t("sheet.amount", "currency" to app.currency), amount, { amount = it }, number = true, placeholder = "0,00", big = true, max = 16)
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DateField(app, app.t("sheet.date"), date, Modifier.weight(1f)) { it?.let { d -> date = d } }
@@ -157,11 +180,21 @@ fun TransactionSheet(app: AppState, tx: Tx?, draft: BillDraft? = null, copy: Tx?
             Chip(app.t("sheet.today"), date == today) { date = today }
             Chip(app.t("sheet.yesterday"), date == today.minusDays(1)) { date = today.minusDays(1) }
         }
-        CategoryPicker(app, options, effective) {
+        if (moving) {
+            // Scegliendo due volte lo stesso conto i due si scambiano.
+            Select(app.t("ac.from"), accountOptions(fromId), fromId) {
+                if (it == toId) toId = fromId
+                fromId = it
+            }
+            Select(app.t("ac.to"), accountOptions(toId), toId) {
+                if (it == fromId) fromId = toId
+                toId = it
+            }
+        } else CategoryPicker(app, options, effective) {
             picked = true
             categoryId = it
         }
-        if (tx == null) {
+        if (tx == null && !moving) {
             parts.forEachIndexed { i, part ->
                 Select(app.t("sheet.splitCategory", "n" to i + 2), options.map { it.id to app.categoryName(it) }, part.first) { id ->
                     parts = parts.mapIndexed { j, p -> if (j == i) id to p.second else p }
@@ -178,17 +211,23 @@ fun TransactionSheet(app: AppState, tx: Tx?, draft: BillDraft? = null, copy: Tx?
                 parts = parts + ((options.firstOrNull { it.id !in used }?.id ?: effective) to "")
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!moving) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Select(app.t("sheet.payment"), listOf<Pair<String?, String>>(null to app.t("sheet.payNone")) + PAYMENTS.map { it to app.paymentName(it) }, payment, Modifier.weight(1f)) { payment = it }
             if (book.accounts().isNotEmpty()) Box(Modifier.weight(1f)) { AccountSelect(app, accountId) { accountId = it } }
         }
-        PersonPicker(app, income, personId) { personId = it }
+        if (!moving) PersonPicker(app, income, personId) { personId = it }
         Field(app.t("sheet.note"), note, { note = it }, max = 200)
-        if (suggested != null) Muted(app.t("sheet.suggested", "name" to nameOf(suggested)))
-        ReceiptField(app, receiptId, { receiptId = it }) { busy = it }
+        if (moving) Muted(app.t("tr.help"))
+        else if (suggested != null) Muted(app.t("sheet.suggested", "name" to nameOf(suggested)))
+        if (!moving) ReceiptField(app, receiptId, { receiptId = it }) { busy = it }
         if (tx != null) Btn(app.t("sheet.duplicate"), small = true) { onDuplicate(tx) }
         ErrorText(error)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (transfer != null) Btn(app.t("common.delete"), danger = true) {
+                app.edit { it.deleteTransfer(transfer.id) }
+                app.toast = Toast(app.t("app.deleted")) { app.edit { it.restoreTransfer(transfer.id) } }
+                onClose()
+            }
             if (tx != null) Btn(app.t("common.delete"), danger = true) {
                 app.edit { it.delete(tx.id) }
                 app.toast = Toast(app.t("app.deleted")) { app.edit { it.restore(tx.id) } }
@@ -200,6 +239,9 @@ fun TransactionSheet(app: AppState, tx: Tx?, draft: BillDraft? = null, copy: Tx?
                 val cents = parseCents(amount)
                 if (cents == null) {
                     error = app.t("sheet.amountInvalid")
+                } else if (moving) {
+                    val problem = app.edit { it.saveTransfer(transfer?.id, fromId, toId, cents, date, note) }
+                    if (problem == null) onClose() else error = problem
                 } else {
                     val main = TxInput(income, cents, effective, date, note, payment, accountId, receiptId, personId)
                     val split = parts.map { main.copy(categoryId = it.first, cents = parseCents(it.second) ?: 0L, receiptId = null) }
