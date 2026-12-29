@@ -156,3 +156,14 @@ fun averageSpend(txs: List<Tx>, categoryId: String?, today: LocalDate): Long? {
     val unit = 100L * months.size
     return (sum + unit - 1) / unit * 100
 }
+
+/** Una riga dell'elenco dei movimenti: una spesa/entrata oppure un trasferimento tra conti, che non entra nei totali. */
+class Movement(val tx: Tx?, val transfer: Transfer?) {
+    val date: LocalDate = tx?.date ?: transfer!!.date
+    internal val at: String = tx?.createdAt ?: transfer!!.updatedAt
+}
+
+/** Dal più recente. Nello stesso giorno conta quando sono stati inseriti (per un trasferimento, l'ultima modifica). */
+fun movements(txs: List<Tx>, transfers: List<Transfer>): List<Movement> =
+    (txs.map { Movement(it, null) } + transfers.map { Movement(null, it) })
+        .sortedWith(compareByDescending<Movement> { it.date }.thenByDescending { it.at })

@@ -257,7 +257,7 @@ class Book(private var snapshot: JSONObject, private val device: String, private
 
     fun removeBudget(categoryId: String?) = drop("budgets", budgetKey(categoryId))
 
-    // ----------------------------------------------- conti, giroconti, obiettivi
+    // ----------------------------------------------- conti, trasferimenti, obiettivi
 
     fun accounts(): List<Account> = records("accounts").map {
         Account(it.getString("id"), it.getString("name"), it.getLong("openingCents"), LocalDate.parse(it.getString("since")))
@@ -276,15 +276,24 @@ class Book(private var snapshot: JSONObject, private val device: String, private
         Transfer(it.getString("id"), it.getString("fromId"), it.getString("toId"), it.getLong("amountCents"), LocalDate.parse(it.getString("date")), it.optString("note"), it.getString("updatedAt"))
     }.sortedWith(compareByDescending<Transfer> { it.date }.thenByDescending { it.updatedAt })
 
-    fun addTransfer(fromId: String, toId: String, cents: Long, date: LocalDate, note: String) {
-        if (active("accounts", fromId) == null || active("accounts", toId) == null) throw BookException("account")
+    /** Con `id` modifica un trasferimento già registrato; un suo conto nel frattempo eliminato può restare com'è. */
+    fun saveTransfer(id: String?, fromId: String, toId: String, cents: Long, date: LocalDate, note: String) {
+        val old = id?.let { active("transfers", it) ?: throw BookException("account") }
+        if (active("accounts", fromId) == null && fromId != old?.optString("fromId")) throw BookException("account")
+        if (active("accounts", toId) == null && toId != old?.optString("toId")) throw BookException("account")
         if (fromId == toId) throw BookException("same-account")
         checkAmount(cents)
-        put("transfers", JSONObject().put("id", "tr-${UUID.randomUUID()}").put("fromId", fromId).put("toId", toId)
+        put("transfers", JSONObject().put("id", id ?: "tr-${UUID.randomUUID()}").put("fromId", fromId).put("toId", toId)
             .put("amountCents", cents).put("date", date.toString()).put("note", cleanNote(note)))
     }
 
     fun deleteTransfer(id: String) = drop("transfers", id)
+
+    fun restoreTransfer(id: String) {
+        val r = table("transfers").optJSONObject(id) ?: return
+        r.remove("deleted")
+        put("transfers", r)
+    }
 
     fun goals(): List<Goal> = records("goals").map {
         Goal(it.getString("id"), it.getString("name"), it.getLong("targetCents"), it.getLong("savedCents"), it.text("dueDate")?.let(LocalDate::parse))

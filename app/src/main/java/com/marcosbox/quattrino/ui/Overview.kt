@@ -2,7 +2,9 @@ package com.marcosbox.quattrino.ui
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -25,6 +27,7 @@ fun Overview(
     month: YearMonth,
     onMonth: (YearMonth) -> Unit,
     onEdit: (Tx) -> Unit,
+    onTransfer: (Transfer) -> Unit,
     openBudget: () -> Unit,
     openTransactions: () -> Unit,
     openSettings: (String) -> Unit,
@@ -39,12 +42,32 @@ fun Overview(
     val tot = monthTotals(txs, month)
 
     MonthNav(app, month, onMonth)
-    Column {
-        Muted(app.t("ov.balance"))
-        BigAmount(app.money(tot.net))
+    Card {
+        Column {
+            Muted(app.t("ov.balance"))
+            BigAmount(app.money(tot.net))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f)) { Muted(app.t("common.income")); Text("+" + app.money(tot.income), color = C.text, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp) }
+            Column(Modifier.weight(1f)) { Muted(app.t("common.expenses")); Text("−" + app.money(tot.expense), color = C.text, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp) }
+        }
     }
 
-    Btn(app.t("bill.open"), small = true, onClick = openBill)
+    // "Dividi il conto" e le spese frequenti, in una riga che scorre.
+    val quick = remember(rev) { frequentExpenses(txs, today).filter { categories[it.categoryId]?.archived == false }.take(4) }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Chip(app.t("bill.open"), false, "users", openBill)
+        for (f in quick) {
+            val label = f.note.ifEmpty { app.categoryName(categories[f.categoryId]) }
+            Chip("${if (label.length > 20) label.take(19) + "…" else label} ${app.money(f.cents)}", false) {
+                var id = ""
+                val error = app.edit { b ->
+                    id = b.save(null, TxInput(false, f.cents, f.categoryId, today, f.note, f.payment, f.accountId?.takeIf { a -> b.accounts().any { it.id == a } }, personId = app.me))
+                }
+                app.toast = if (error != null) Toast(error, null) else Toast(app.t("app.added")) { app.edit { it.delete(id) } }
+            }
+        }
+    }
     Guide(app, txs.size, onNew, { openSettings("accounts") }, openBudget)
 
     var snoozed by remember { mutableStateOf(false) }
@@ -63,95 +86,86 @@ fun Overview(
         }
     }
 
-    val quick = remember(rev) { frequentExpenses(txs, today).filter { categories[it.categoryId]?.archived == false }.take(4) }
-    if (quick.isNotEmpty()) {
-        H2(app.t("ov.quick"))
-        for (row in quick.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (f in row) {
-                val label = f.note.ifEmpty { app.categoryName(categories[f.categoryId]) }
-                Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).border(1.dp, C.lineStrong, RoundedCornerShape(12.dp)).clickable {
-                        var id = ""
-                        val error = app.edit { b ->
-                            id = b.save(null, TxInput(false, f.cents, f.categoryId, today, f.note, f.payment, f.accountId?.takeIf { a -> b.accounts().any { it.id == a } }, personId = app.me))
-                        }
-                        app.toast = if (error != null) Toast(error, null) else Toast(app.t("app.added")) { app.edit { it.delete(id) } }
-                    }.padding(12.dp),
-                ) {
-                    Text(label, color = C.text, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
-                    Text(app.money(f.cents), color = C.text, fontWeight = FontWeight.ExtraBold)
-                }
+    val all = remember(rev, month) { budgetStatuses(book.budgets(), txs, month) }
+    val sorted = all.sortedByDescending { it.ratio }
+    val main = all.firstOrNull { it.budget.categoryId == null } ?: sorted.firstOrNull()
+    Card {
+        CardHead(app.t("nav.budget"), app.t("ov.manage"), openBudget)
+        if (main != null) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Line(budgetName(app, categories, main.budget.categoryId), "${Math.round(main.ratio * 100)}%", rightColor = if (main.state == "ok") C.text else C.accentInk)
+                Meter(main, 18.dp, app.t("bu.usedAria", "pct" to Math.round(main.ratio * 100)))
+                BudgetFoot(app, main)
             }
-            if (row.size == 1) Spacer(Modifier.weight(1f))
-        }
-    }
-
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.weight(1f)) { Muted(app.t("common.income")); Text("+" + app.money(tot.income), color = C.text, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp) }
-        Column(Modifier.weight(1f)) { Muted(app.t("common.expenses")); Text("−" + app.money(tot.expense), color = C.text, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp) }
+            for (s in sorted.filter { it !== main }.take(3)) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(budgetName(app, categories, s.budget.categoryId), color = C.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    Badge(app, s.state)
+                }
+                Meter(s, 8.dp, app.t("bu.usedAria", "pct" to Math.round(s.ratio * 100)))
+                BudgetFoot(app, s)
+            }
+        } else Muted(app.t("ov.noBudget"))
     }
 
     val accounts = remember(rev) { val transfers = book.transfers(); book.accounts().map { it to accountBalance(it, txs, transfers, today) } }
-    if (accounts.isNotEmpty()) {
-        H2(app.t("ac.title"))
-        for ((a, balance) in accounts) Line(a.name, app.money(balance))
-        Btn(app.t("ac.manage")) { openSettings("accounts") }
+    val soon = remember(rev) { upcoming(book.rules().filter { it.categoryId in categories }, book.knownIds(), today) }
+    if (accounts.isNotEmpty() || soon.isNotEmpty()) Card {
+        if (accounts.isNotEmpty()) {
+            CardHead(app.t("ac.title"), app.t("ov.manage")) { openSettings("accounts") }
+            for ((a, balance) in accounts) Line(a.name, app.money(balance))
+        }
+        if (soon.isNotEmpty()) {
+            if (accounts.isNotEmpty()) {
+                Divider1()
+                Muted(app.t("up.title"))
+            } else H2(app.t("up.title"))
+            for (u in soon.take(5)) Line(
+                "${u.rule.note.ifEmpty { app.categoryName(categories[u.rule.categoryId]) }} · ${app.dateLabel(u.date)}",
+                (if (u.rule.income) "+" else "−") + app.money(u.rule.cents),
+            )
+            if (soon.size > 5) Muted(app.t("up.more", "n" to soon.size - 5))
+            val due = soon.filter { !it.rule.income }.sumOf { it.rule.cents }
+            // Con i conti si parte dal saldo reale; altrimenti dal saldo del mese in corso.
+            val base = if (accounts.isNotEmpty()) accounts.sumOf { it.second } else totals(txs, YearMonth.from(today).atDay(1), today).net
+            Small(app.t(if (accounts.isNotEmpty()) "up.availableAccounts" else "up.availableMonth", "amount" to app.money(base - due), "due" to app.money(due)))
+        }
     }
 
-    val soon = remember(rev) { upcoming(book.rules().filter { it.categoryId in categories }, book.knownIds(), today) }
-    if (soon.isNotEmpty()) {
-        H2(app.t("up.title"))
-        for (u in soon.take(5)) Line(
-            "${u.rule.note.ifEmpty { app.categoryName(categories[u.rule.categoryId]) }} · ${app.dateLabel(u.date)}",
-            (if (u.rule.income) "+" else "−") + app.money(u.rule.cents),
-        )
-        if (soon.size > 5) Muted(app.t("up.more", "n" to soon.size - 5))
-        val due = soon.filter { !it.rule.income }.sumOf { it.rule.cents }
-        // Con i conti si parte dal saldo reale; altrimenti dal saldo del mese in corso.
-        val base = if (accounts.isNotEmpty()) accounts.sumOf { it.second } else totals(txs, YearMonth.from(today).atDay(1), today).net
-        Small(app.t(if (accounts.isNotEmpty()) "up.availableAccounts" else "up.availableMonth", "amount" to app.money(base - due), "due" to app.money(due)))
+    val recent = remember(rev, month) {
+        movements(txs.filter { YearMonth.from(it.date) == month }, book.transfers().filter { YearMonth.from(it.date) == month }).take(7)
+    }
+    Card {
+        CardHead(app.t("ov.recent"), app.t("ov.seeAll"), openTransactions)
+        if (recent.isEmpty()) Muted(app.t("ov.empty"))
+        else Column {
+            recent.forEachIndexed { i, x ->
+                if (i > 0) Divider1()
+                x.tx?.let { TxRow(app, it, categories[it.categoryId], line = false) { onEdit(it) } }
+                x.transfer?.let { TransferRow(app, it) { onTransfer(it) } }
+            }
+        }
     }
 
     val goals = remember(rev) { book.goals().take(3) }
-    if (goals.isNotEmpty()) {
-        H2(app.t("go.title"))
+    if (goals.isNotEmpty()) Card {
+        CardHead(app.t("go.title"), app.t("ov.manage"), openBudget)
         for (g in goals) {
             val s = goalStatus(g, today)
             Line(g.name, "${(s.ratio * 100).toInt()}%")
             Track(s.ratio, C.accent, g.name)
         }
-        Btn(app.t("ov.manage"), onClick = openBudget)
     }
+}
 
-    val all = remember(rev, month) { budgetStatuses(book.budgets(), txs, month) }
-    val sorted = all.sortedByDescending { it.ratio }
-    val main = all.firstOrNull { it.budget.categoryId == null } ?: sorted.firstOrNull()
-    if (main != null) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Line(budgetName(app, categories, main.budget.categoryId), "${Math.round(main.ratio * 100)}%", rightColor = if (main.state == "ok") C.text else C.accentInk)
-            Meter(main, 44.dp, app.t("bu.usedAria", "pct" to Math.round(main.ratio * 100)))
-            BudgetFoot(app, main)
-        }
-        for (s in sorted.filter { it !== main }.take(3)) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(budgetName(app, categories, s.budget.categoryId), color = C.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                Badge(app, s.state)
-            }
-            Meter(s, 8.dp, app.t("bu.usedAria", "pct" to Math.round(s.ratio * 100)))
-            BudgetFoot(app, s)
-        }
-    } else {
-        Muted(app.t("ov.noBudget"))
+/** Titolo di un riquadro, con a destra il collegamento alla pagina completa. */
+@Composable
+private fun CardHead(title: String, action: String, onClick: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+    H2(title, Modifier.weight(1f))
+    Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = title, onClick = onClick).heightIn(min = 40.dp).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(action, color = C.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Lucide("chevron-right", 16.dp, C.muted)
     }
-    Btn(app.t("ov.manage"), onClick = openBudget)
-
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        H2(app.t("ov.recent"), Modifier.weight(1f))
-        Btn(app.t("ov.seeAll"), small = true, onClick = openTransactions)
-    }
-    val recent = txs.filter { YearMonth.from(it.date) == month }.take(7)
-    if (recent.isEmpty()) Muted(app.t("ov.empty"))
-    else Column { for (x in recent) TxRow(app, x, categories[x.categoryId]) { onEdit(x) } }
 }
 
 /** I primi passi, finché non sono fatti tutti o l'utente non li nasconde. Chi ha già registrato un po' di movimenti sa come funziona. */

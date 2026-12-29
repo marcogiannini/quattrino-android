@@ -109,12 +109,13 @@ fun Btn(text: String, modifier: Modifier = Modifier, primary: Boolean = false, d
 
 /** Scelta esclusiva a segmenti. */
 @Composable
-fun <T> Segmented(options: List<Pair<T, String>>, selected: T, enabled: Boolean = true, onSelect: (T) -> Unit) {
+fun <T> Segmented(options: List<Pair<T, String>>, selected: T, enabled: Boolean = true, fit: Boolean = false, onSelect: (T) -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.raised).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for ((value, label) in options) {
             val on = value == selected
             Box(
-                Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(9.dp)).background(if (on) C.text else Color.Transparent)
+                // `fit`: lo spazio segue la lunghezza delle etichette, così quelle lunghe non vanno a capo.
+                Modifier.weight(if (fit) label.length + 3f else 1f).heightIn(min = 40.dp).clip(RoundedCornerShape(9.dp)).background(if (on) C.text else Color.Transparent)
                     .clickable(enabled = enabled) { onSelect(value) }.padding(6.dp),
                 contentAlignment = Alignment.Center,
             ) { Text(label, color = if (on) C.bg else C.text, fontWeight = FontWeight.Bold, fontSize = 14.sp, textAlign = TextAlign.Center) }

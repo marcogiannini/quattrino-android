@@ -37,6 +37,30 @@ class BookTest {
         assertEquals(0L, parseBalance(""))
     }
 
+    @Test fun transfersAmongMovements() {
+        val b = book()
+        b.saveAccount(null, "Banca", 0, day)
+        b.saveAccount(null, "Contanti", 0, day)
+        val (x, y) = b.accounts().map { it.id }
+        val first = b.save(null, spend(100))
+        b.saveTransfer(null, x, y, 500, day, "")
+        val last = b.save(null, spend(200))
+        val tr = b.transfers().single().id
+        assertEquals(listOf(last, tr, first), movements(b.transactions(), b.transfers()).map { it.tx?.id ?: it.transfer!!.id })
+        b.saveTransfer(tr, y, x, 700, day.plusDays(1), "x")
+        assertEquals(listOf(y, x, 700L), b.transfers().single().let { listOf(it.fromId, it.toId, it.cents) })
+        b.deleteTransfer(tr)
+        assertEquals(0, b.transfers().size)
+        assertThrows(BookException::class.java) { b.saveTransfer(tr, x, y, 1, day, "") }
+        b.restoreTransfer(tr)
+        b.deleteAccount(y)
+        b.saveTransfer(tr, y, x, 800, day, "")
+        assertEquals(800L, b.transfers().single().cents)
+        assertThrows(BookException::class.java) { b.saveTransfer(tr, x, y, 1, day, "") }
+        assertThrows(BookException::class.java) { b.saveTransfer(null, y, x, 1, day, "") }
+        assertEquals(1, Book.parse(b.serialize(), "aaaa1111").transfers().size)
+    }
+
     @Test fun saveEditDeleteRestoreAndReload() {
         val b = book()
         val id = b.save(null, TxInput(false, 500, "cat-alimentari", day, " pane ", "cash"))
@@ -57,7 +81,7 @@ class BookTest {
         b.saveAccount(null, "Contanti", 0, day.minusDays(10))
         val (bank, cash) = b.accounts()
         b.save(null, spend(2_000, account = bank.id))
-        b.addTransfer(bank.id, cash.id, 5_000, day, "prelievo")
+        b.saveTransfer(null, bank.id, cash.id, 5_000, day, "prelievo")
         assertEquals(93_000L, accountBalance(bank, b.transactions(), b.transfers(), day))
         assertEquals(5_000L, accountBalance(cash, b.transactions(), b.transfers(), day))
         b.setBudget(null, 2_400)
@@ -69,7 +93,7 @@ class BookTest {
         assertEquals(1, b.budgets().size)
         b.saveGoal(null, "Vacanze", 30_000, 0, LocalDate.parse("2027-02-10"))
         assertEquals(10_000L, goalStatus(b.goals().single(), day).monthly)
-        assertThrows(BookException::class.java) { b.addTransfer(bank.id, bank.id, 1, day, "") }
+        assertThrows(BookException::class.java) { b.saveTransfer(null, bank.id, bank.id, 1, day, "") }
     }
 
     @Test fun monthlyRuleOnTheThirtyFirst() {

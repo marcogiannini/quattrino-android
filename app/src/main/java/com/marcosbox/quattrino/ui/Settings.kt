@@ -25,9 +25,10 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 /** Le sezioni delle impostazioni, con la loro icona. */
-private val SECTIONS = listOf(
-    "accounts" to "wallet", "categories" to "tag", "data" to "package", "sync" to "cloud",
-    "security" to "shield-check", "general" to "settings", "about" to "ellipsis",
+private val GROUPS = listOf(
+    "money" to listOf("accounts" to "wallet", "categories" to "tag"),
+    "data" to listOf("sync" to "cloud", "data" to "package", "security" to "shield-check"),
+    "app" to listOf("general" to "settings", "about" to "ellipsis"),
 )
 
 /** Un menu di sezioni; `section` nullo = il menu. `focus` = "people" si ferma sulle persone. */
@@ -35,19 +36,22 @@ private val SECTIONS = listOf(
 fun Settings(app: AppState, section: String?, onSection: (String?) -> Unit, focus: String?, onFocused: () -> Unit) {
     if (section == null) {
         H1(app.t("se.title"))
-        Card {
-            SECTIONS.forEachIndexed { i, (id, icon) ->
-                if (i > 0) Divider1()
-                Row(
-                    Modifier.fillMaxWidth().clickable { onSection(id) }.padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Lucide(icon, 22.dp, C.text)
-                    Column(Modifier.weight(1f)) {
-                        Text(app.t("se.s.$id"), color = C.text, fontWeight = FontWeight.Bold)
-                        Muted(app.t("se.d.$id"))
+        for ((group, sections) in GROUPS) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Muted(app.t("se.g.$group"))
+            Card {
+                sections.forEachIndexed { i, (id, icon) ->
+                    if (i > 0) Divider1()
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onSection(id) }.padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Lucide(icon, 22.dp, C.text)
+                        Column(Modifier.weight(1f)) {
+                            Text(app.t("se.s.$id"), color = C.text, fontWeight = FontWeight.Bold)
+                            Muted(app.t("se.d.$id"))
+                        }
+                        Lucide("chevron-right", 20.dp, C.muted)
                     }
-                    Lucide("chevron-right", 20.dp, C.muted)
                 }
             }
         }
@@ -172,8 +176,6 @@ private fun AccountsPanel(app: AppState) {
     val transfers = remember(rev) { book.transfers() }
     val txs = remember(rev) { book.transactions() }
     var editing by remember { mutableStateOf<Pair<Boolean, Account?>>(false to null) }
-    var transfer by remember { mutableStateOf(false) }
-    fun name(id: String) = accounts.firstOrNull { it.id == id }?.name ?: "—"
     Card {
         H2(app.t("ac.title"))
         Muted(app.t("ac.help"))
@@ -183,17 +185,9 @@ private fun AccountsPanel(app: AppState) {
             Btn(app.t("common.edit"), small = true) { editing = true to a }
         }
         Btn(app.t("ac.add"), primary = true) { editing = true to null }
-        if (accounts.size > 1) Btn(app.t("ac.transfer")) { transfer = true }
-        if (transfers.isNotEmpty()) {
-            H3(app.t("ac.transfers"))
-            for (x in transfers.take(10)) {
-                Line("${app.dateLabel(x.date)} · ${name(x.fromId)} → ${name(x.toId)}" + if (x.note.isEmpty()) "" else " · ${x.note}", app.money(x.cents))
-                Btn(app.t("common.delete"), small = true) { app.edit { it.deleteTransfer(x.id) } }
-            }
-        }
+        if (accounts.isNotEmpty()) Muted(app.t("tr.moved"))
     }
     if (editing.first) AccountSheet(app, editing.second) { editing = false to null }
-    if (transfer) TransferSheet(app) { transfer = false }
 }
 
 @Composable
@@ -221,35 +215,6 @@ private fun AccountSheet(app: AppState, account: Account?, onClose: () -> Unit) 
     if (confirm) Confirm(app, app.t("ac.delete"), { confirm = false }) {
         app.edit { it.deleteAccount(account!!.id) }
         onClose()
-    }
-}
-
-@Composable
-private fun TransferSheet(app: AppState, onClose: () -> Unit) {
-    val accounts = app.book?.accounts().orEmpty()
-    val options = accounts.map { it.id to it.name }
-    var from by remember { mutableStateOf(accounts.getOrNull(0)?.id ?: "") }
-    var to by remember { mutableStateOf(accounts.getOrNull(1)?.id ?: "") }
-    var amount by remember { mutableStateOf("") }
-    var date by remember { mutableStateOf(LocalDate.now()) }
-    var note by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf("") }
-    Sheet(app.t("ac.transfer"), onClose) {
-        Select(app.t("ac.from"), options, from) { from = it }
-        Select(app.t("ac.to"), options, to) { to = it }
-        Field(app.t("sheet.amount", "currency" to app.currency), amount, { amount = it }, number = true, placeholder = "0,00", max = 16)
-        DateField(app, app.t("sheet.date"), date) { it?.let { d -> date = d } }
-        Field(app.t("sheet.note"), note, { note = it }, max = 200)
-        ErrorText(error)
-        FormButtons(app, onClose) {
-            val cents = parseCents(amount)
-            if (cents == null) {
-                error = app.t("sheet.amountInvalid")
-            } else {
-                val problem = app.edit { it.addTransfer(from, to, cents, date, note) }
-                if (problem == null) onClose() else error = problem
-            }
-        }
     }
 }
 

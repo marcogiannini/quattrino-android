@@ -18,6 +18,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.activity.compose.BackHandler
+import com.marcosbox.quattrino.data.Transfer
 import com.marcosbox.quattrino.data.Tx
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -28,7 +29,7 @@ import java.time.YearMonth
 private val TABS = listOf("home" to "house", "tx" to "receipt-euro", "stats" to "chart-column", "budget" to "target", "settings" to "settings")
 
 /** `tx` nullo = nuovo movimento. */
-class EditorRequest(val tx: Tx?, val draft: BillDraft? = null, val copy: Tx? = null)
+class EditorRequest(val tx: Tx?, val draft: BillDraft? = null, val copy: Tx? = null, val transfer: Transfer? = null)
 
 @Composable
 fun App(app: AppState) {
@@ -104,13 +105,13 @@ fun App(app: AppState) {
                     if (app.storage.unreadable) ErrorText(app.tr("I dati salvati non si leggono. Ne ho conservata una copia: importa un backup.", "The saved data can’t be read. A copy was kept: restore a backup."))
                     when (tab) {
                         "home" -> Overview(
-                            app, month, { month = it }, { editor = EditorRequest(it) },
+                            app, month, { month = it }, { editor = EditorRequest(it) }, { editor = EditorRequest(null, transfer = it) },
                             openBudget = { tab = "budget" }, openTransactions = { tab = "tx" },
                             openSettings = { openSettings(if (it == "backup") "data" else it) },
                             openBill = { bill = true },
                             onNew = { editor = EditorRequest(null) },
                         )
-                        "tx" -> Transactions(app, month, { month = it }) { editor = EditorRequest(it) }
+                        "tx" -> Transactions(app, month, { month = it }, { editor = EditorRequest(null, transfer = it) }) { editor = EditorRequest(it) }
                         "stats" -> Stats(app, month, { scope.launch { scroll.scrollTo(0) } }) { month = it }
                         "budget" -> Budgets(app, month) { month = it }
                         else -> Settings(app, section, { section = it }, focus) { focus = null }
@@ -148,7 +149,7 @@ fun App(app: AppState) {
             }
         }
     }
-    editor?.let { req -> key(req) { TransactionSheet(app, req.tx, req.draft, req.copy, { editor = EditorRequest(null, copy = it) }) { editor = null } } }
+    editor?.let { req -> key(req) { TransactionSheet(app, req.tx, req.draft, req.copy, req.transfer, { editor = EditorRequest(null, copy = it) }, { editor = null; openSettings("accounts") }) { editor = null } } }
     if (bill) BillSheet(app, onClose = { bill = false }) { draft ->
         bill = false
         editor = EditorRequest(null, draft)
