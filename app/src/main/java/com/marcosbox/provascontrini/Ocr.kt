@@ -161,7 +161,8 @@ class Ocr(private val m: Model, private val detSide: Int, private val time: Timi
 
     private fun read(img: Img, b: Box): String {
         val natural = max(1, ceil(48 * b.w / b.h).toInt())
-        val width = max(320, natural).coerceAtMost(3200)
+        // Larghezza su misura: riempire di vuoto le scritte corte costa tempo e non aiuta.
+        val width = ((max(96, natural) + 15) / 16 * 16).coerceAtMost(3200)
         val used = min(natural, width)
         val data = FloatArray(3 * 48 * width)
         val c = FloatArray(3)
@@ -199,6 +200,14 @@ class Ocr(private val m: Model, private val detSide: Int, private val time: Timi
         val t = System.nanoTime()
         time.passes++; time.boxes = found.size
         return parse(words(img, found), today).also { time.read += System.nanoTime() - t }
+    }
+
+    /** Prima una ricerca veloce; se il totale non è sicuro, una più fine. */
+    fun automatic(photo: Img, today: String): Receipt? {
+        val quick = Ocr(m, 1280, time, step).receipt(photo, today)
+        if (quick?.sure == true || max(photo.w, photo.h) <= 1400) return quick
+        val fine = Ocr(m, 2000, time, step).receipt(photo, today) ?: return quick
+        return if (quick == null || fine.sure || fine.score > quick.score) fine else quick
     }
 
     fun receipt(photo: Img, today: String): Receipt? {

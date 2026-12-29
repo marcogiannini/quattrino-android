@@ -27,11 +27,11 @@ import java.time.LocalDate
 import java.util.Locale
 import kotlin.concurrent.thread
 
-/** Un modo di leggere: modello e lato massimo su cui si cercano le scritte. */
+/** Un modo di leggere: modello e lato massimo su cui si cercano le scritte (0 = automatico). */
 private class Mode(val name: String, val model: String, val side: Int)
 
-private val PRECISE = Mode("Preciso (31 MB)", "v6", 2000)
-private val MODES = listOf(PRECISE, Mode("Medio (31 MB, ricerca ridotta)", "v6", 1280), Mode("Leggero (13 MB)", "v3", 2000))
+private val AUTO = Mode("Automatico (31 MB)", "v6", 0)
+private val MODES = listOf(AUTO, Mode("Ricerca fine (31 MB)", "v6", 2000), Mode("Leggero (13 MB)", "v3", 2000))
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
@@ -63,7 +63,7 @@ class MainActivity : Activity() {
         }.apply { visibility = View.GONE }
         picture = ImageView(this).apply { adjustViewBounds = true; maxHeight = (320 * dp).toInt() }
         listOf(
-            text("Prova scontrini", 24f, true),
+            text("Prova scontrini 2", 24f, true),
             text("App di prova, separata da Quattrino. Legge lo scontrino sul telefono: non ha accesso a Internet, quindi la foto non può uscire da qui.", 14f),
             *buttons.toTypedArray(), compare, status, stop, result, copy, picture,
         ).forEach(column::addView)
@@ -103,7 +103,7 @@ class MainActivity : Activity() {
         busy(true)
         result.text = ""
         copy.visibility = View.GONE
-        val modes = if (compare.isChecked) MODES else listOf(PRECISE)
+        val modes = if (compare.isChecked) MODES else listOf(AUTO)
         thread {
             val report = StringBuilder("${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, ${Build.SUPPORTED_ABIS.first()}\n")
             var end = "Finito."
@@ -156,7 +156,7 @@ class MainActivity : Activity() {
     private fun run(mode: Mode, img: Img): String {
         val t0 = System.nanoTime()
         val env = OrtEnvironment.getEnvironment()
-        val options = OrtSession.SessionOptions().apply { setIntraOpNumThreads(Runtime.getRuntime().availableProcessors().coerceIn(1, 4)) }
+        val options = OrtSession.SessionOptions().apply { setIntraOpNumThreads(Runtime.getRuntime().availableProcessors().coerceIn(1, 4)); setCPUArenaAllocator(false); setMemoryPatternOptimization(false) }
         fun open(name: String) = env.createSession(assets.open("${mode.model}-$name.onnx").use { it.readBytes() }, options)
         val det = open("det")
         val rec = open("rec")
@@ -173,7 +173,7 @@ class MainActivity : Activity() {
             val r = Ocr(model, mode.side, time) { i, n ->
                 if (cancelled) throw Cancelled()
                 show("${mode.name}: leggo la riga ${i + 1} di $n…")
-            }.receipt(img, LocalDate.now().toString())
+            }.let { val today = LocalDate.now().toString(); if (mode.side == 0) it.automatic(img, today) else it.receipt(img, today) }
             if (cancelled) throw Cancelled()
             val all = System.nanoTime() - t0
             return buildString {

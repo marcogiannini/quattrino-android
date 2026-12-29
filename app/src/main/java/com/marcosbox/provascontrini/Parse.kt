@@ -56,6 +56,11 @@ private val AMOUNT = Regex("""(?<![\d.,\-/:])(\d{1,3}(?:[.]\d{3})+|\d{1,5})[.,](
 private val DATE = Regex("""(?<!\d)(\d{2})\s*[-/.]?\s*(\d{2})\s*[-/.]\s*(20\d{2}|\d{2}(?!\d))""")
 private val NOT_SHOP = Regex("""P\.? ?IVA|TEL|^VIA |^PIAZZA """, RegexOption.IGNORE_CASE)
 
+private val TOTAL = Regex("^TOTALE\\b")
+private val NOT_TOTAL = Regex("SCONT|RISPARM|ARTICOL|PEZZI|PUNTI|IVA|IMPONIBIL|PARZIAL")
+private val CARD = Regex("^(CARTA|CARTE|BANCOMAT|PAGOBANCOMAT|MASTERCARD|VISA|MAESTRO|BANCONOTA ELETTR|POS|SATISPAY)\\b")
+private val CASH = Regex("^CONTANT[IE]\\b")
+
 fun amounts(t: String): List<Int> = AMOUNT.findAll(GAP.replace(t, "$1$2$3")).map { it.groupValues[1].replace(".", "").toInt() * 100 + it.groupValues[2].toInt() }.toList()
 
 fun parse(words: List<Word>, today: String): Receipt {
@@ -63,9 +68,18 @@ fun parse(words: List<Word>, today: String): Receipt {
     fun find(k: String, tol: Double = .25) = t.indexOfFirst { like(it, k, tol) }
     fun value(i: Int) = if (i < 0) null else amounts(t[i]).lastOrNull()?.takeIf { it > 0 }
     val iTot = find("TOTALE COMPLESSIVO"); val iE = find("PAGAMENTO ELETTRONICO"); val iC = find("PAGAMENTO CONTANTE")
-    val votes = listOfNotNull(value(find("TOTALE COMPLESSIVO", .3)), value(find("IMPORTO PAGATO")), value(iE), if (find("RESTO", .0) < 0) value(iC) else null)
-    val top = votes.distinct().maxByOrNull { v -> votes.count { it == v } }
-    val sure = top != null && votes.count { it == top } >= 2
+    val change = find("RESTO", .0) >= 0
+    val strict = listOfNotNull(value(find("TOTALE COMPLESSIVO", .3)), value(find("IMPORTO PAGATO")), value(iE), if (!change) value(iC) else null)
+    // Diverse catene scrivono solo "TOTALE" e "Carta" o "Contanti": valgono se le righe del modello standard non bastano.
+    val loose = t.filter { l ->
+        val n = norm(l)
+        TOTAL.containsMatchIn(n) && !NOT_TOTAL.containsMatchIn(n) || CARD.containsMatchIn(n) || !change && CASH.containsMatchIn(n)
+    }.mapNotNull { l -> amounts(l).lastOrNull()?.takeIf { it > 0 } }
+    fun winner(v: List<Int>) = v.distinct().maxByOrNull { x -> v.count { it == x } }
+    fun agreed(v: List<Int>) = winner(v)?.let { w -> v.count { it == w } >= 2 && v.distinct().none { x -> x != w && v.count { it == x } == v.count { it == w } } } ?: false
+    val votes = if (agreed(strict)) strict else strict + loose
+    val top = winner(votes)
+    val sure = agreed(votes)
     val date = t.firstNotNullOfOrNull { l ->
         DATE.find(l)?.let { m ->
             val (d, mo, y) = m.destructured
@@ -75,7 +89,11 @@ fun parse(words: List<Word>, today: String): Receipt {
     }
     // Alcune casse stampano sempre le due righe, con 0,00 su quella non usata.
     fun used(i: Int) = i >= 0 && amounts(t[i]).lastOrNull() != 0
-    val pay = if (used(iE) && !used(iC)) "card" else if (used(iC) && !used(iE)) "cash" else null
+    val pay = if (used(iE) && !used(iC)) "card" else if (used(iC) && !used(iE)) "cash" else {
+        fun paid(r: Regex) = t.any { l -> r.containsMatchIn(norm(l)) && amounts(l).any { it > 0 } }
+        val card = paid(CARD); val cash = paid(CASH)
+        if (card && !cash) "card" else if (cash && !card) "cash" else null
+    }
     val doc = find("DOCUMENTO COMMERCIALE")
     val end = listOf(find("DOCUMENTO COMMERCIALE", .35), find("DI VENDITA O PRESTAZIONE", .35), find("DESCRIZIONE")).filter { it > 0 }.minOrNull() ?: 0
     val shop = t.take(end).firstOrNull { l -> norm(l).count { it in 'A'..'Z' } >= 4 && !NOT_SHOP.containsMatchIn(l) }
