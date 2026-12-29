@@ -1,5 +1,17 @@
-errore: AssertionError('salvato')
-['Photo taken on Dec 29, 2026, 7:41:50\u202fPM', 'Cancel', 'Photos', 'Albums']
-lettura entro 7 s
-['Movimenti', 'Mese precedente', 'Dicembre 2026 ▾', 'Mese successivo', 'Cerca…', 'Filtri', '11 movimenti', 'Martedì 29 dicembre', 'Alimentari', 'Carta di debito · Spesa settimanale', '−78,40\xa0€', 'Lunedì 28 dicembre', 'Alimentari', 'Carta di debito · Bar Esempio', '−6,50\xa0€', 'Ristoranti e bar', 'Carta di credito · Cena con amici', '−46,00\xa0€', 'Domenica 27 dicembre', 'Auto e carburante', 'Carta di debito · Benzina', '−55,00\xa0€', 'Aggiungi movimento', 'Panoramica', 'Movimenti', 'Statistiche', 'Budget', 'Impostazioni']
+ok
+['Photo taken on Dec 29, 2026, 7:47:32\u202fPM', 'Cancel', 'Photos', 'Albums']
+lettura entro 6 s
+['Photo taken on Dec 29, 2026, 7:47:32\u202fPM', 'Cancel', 'Photos', 'Albums']
+lettura entro 6 s
+in primo piano: =ActivityRecord{d578386 u0 com.android.camera2/com.android.camera.CaptureActivity t8}
+    * Hist  #1: ActivityRecord{d578386 u0 com.android.
+[('Options', '', 'com.android.camera2:id/mode_options_toggle'), ('Shutter', '', 'com.android.camera2:id/shutter_button')]
+scatto True conferma True
+['Nuovo movimento', 'Uscita', 'Entrata', 'Trasferimento', 'Leggi scontrino', 'Funzione sperimentale. Compila importo, data e pagamento da una foto. Di solito bastano pochi secondi; su telefoni meno recenti può volerci di più.', 'Non ho trovato il totale: scrivi tu l’importo.', 'Non ho trovato la data.']
+['Benvenuto in Quattrino']
+['Registra un movimento']
+['Leggi lo scontrino']
+['Tieni tutto sotto controllo']
+['Usalo in famiglia']
+['Proteggi i tuoi dati']
 CRASH:
