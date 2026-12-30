@@ -1,17 +1,2 @@
 ok
-['Photo taken on Dec 29, 2026, 7:47:32\u202fPM', 'Cancel', 'Photos', 'Albums']
-lettura entro 6 s
-['Photo taken on Dec 29, 2026, 7:47:32\u202fPM', 'Cancel', 'Photos', 'Albums']
-lettura entro 6 s
-in primo piano: =ActivityRecord{d578386 u0 com.android.camera2/com.android.camera.CaptureActivity t8}
-    * Hist  #1: ActivityRecord{d578386 u0 com.android.
-[('Options', '', 'com.android.camera2:id/mode_options_toggle'), ('Shutter', '', 'com.android.camera2:id/shutter_button')]
-scatto True conferma True
-['Nuovo movimento', 'Uscita', 'Entrata', 'Trasferimento', 'Leggi scontrino', 'Funzione sperimentale. Compila importo, data e pagamento da una foto. Di solito bastano pochi secondi; su telefoni meno recenti può volerci di più.', 'Non ho trovato il totale: scrivi tu l’importo.', 'Non ho trovato la data.']
-['Benvenuto in Quattrino']
-['Registra un movimento']
-['Leggi lo scontrino']
-['Tieni tutto sotto controllo']
-['Usalo in famiglia']
-['Proteggi i tuoi dati']
 CRASH:
