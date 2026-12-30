@@ -143,53 +143,23 @@ def years_data():
 NEWS = '<boolean name="newsPeople" value="true" />'
 def has(x): return any((n.get("text") or "").startswith(x) or n.get("content-desc") == x for n in nodes())
 try:
-    subprocess.run(["adb", "push", "scripts/esempio.jpg", "/sdcard/Pictures/esempio.jpg"], check=True)
-    sh("am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", "file:///sdcard/Pictures/esempio.jpg")
-    d = demo("it-IT", LANGS["it-IT"])
-    install_data(d, NEWS); start(); shot("uso/1-novita"); assert has(t["tut.title6"]), "novità"
-    tap(t["tut.tryScan"]); shot("uso/2-nuovo"); assert has(t["sc.help"][:30]), "aiuto"
-    tap(t["sc.read"]); shot("uso/3-scarica"); tap(t["sc.get"]); shot("uso/4-scarico")
-    for _ in range(40):
-        if has(t["sc.shoot"]): break
-        time.sleep(3)
-    shot("uso/5-scegli")
-    def scan():
-        tap(t["sc.choose"]); time.sleep(4); shot("uso/6-galleria")
-        pic = [x for x in nodes() if (x.get("content-desc") or "").startswith(("Photo taken", "Foto scattata", "Media"))]
-        LOG.append(repr([x.get("content-desc") for x in nodes() if x.get("content-desc")]))
-        x1, y1, x2, y2 = map(int, re.findall(r"\d+", pic[0].get("bounds"))); sh("input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2)); time.sleep(1); shot("uso/7-leggo")
-        t0 = time.time()
-        while time.time() - t0 < 120 and not has(t["sc.done"][:20]): time.sleep(2)
-        LOG.append(f"lettura entro {time.time() - t0:.0f} s")
-    scan(); shot("uso/8-letto"); assert has("6,50"), "importo"
-    swipe(); shot("uso/9-letto"); assert has("Bar Esempio"), "negozio"
-    until(t["common.save"]); shot("uso/10-letto"); tap(t["common.save"])
-    tap(t["nav.tx"]); shot("uso/11-movimenti"); assert any("Bar Esempio" in (x.get("text") or "") for x in nodes()), "salvato"; assert sum(x.get("text") == "Ristoranti e bar" for x in nodes()) >= 2, "categoria"
-    tap(t["app.add"]); tap(t["sc.read"]); scan(); until(t["common.save"]); shot("uso/12-doppione"); assert has("C’è già una spesa"), "doppione"
-    tap(t["common.cancel"])
-    # Fotocamera: si apre senza chiedere permessi all'app.
-    tap(t["app.add"]); tap(t["sc.read"]); tap(t["sc.shoot"]); time.sleep(6); shot("uso/14-fotocamera")
-    LOG.append("in primo piano: " + sh("dumpsys", "activity", "activities").split("ResumedActivity")[1][:140].strip())
-    LOG.append(repr([(x.get("content-desc"), x.get("text"), x.get("resource-id")) for x in nodes() if x.get("clickable") == "true"]))
-    def press(*names):
-        for x in nodes():
-            if any(n in ((x.get("content-desc") or "") + (x.get("resource-id") or "") + (x.get("text") or "")).lower() for n in names) and x.get("clickable") == "true":
-                x1, y1, x2, y2 = map(int, re.findall(r"\d+", x.get("bounds"))); sh("input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2)); time.sleep(4); return True
-        return False
-    press("next", "got it"); press("while using"); press("next", "got it")
-    ok = press("shutter"); shot("uso/15-scatto"); ok2 = press("done", "confirm", "review_approve"); LOG.append(f"scatto {ok} conferma {ok2}")
-    for _ in range(40):
-        if has(t["sc.noTotal"][:20]) or has(t["sc.fail"][:20]): break
-        time.sleep(2)
-    shot("uso/16-dopo-scatto"); LOG.append(repr([x.get("text") for x in nodes() if x.get("text")][:8]))
-    until(t["common.cancel"]); tap(t["common.cancel"])
-    tap(t["nav.settings"]); tap(t["se.s.data"]); until(t["sc.modelDelete"]); shot("uso/13-dati"); tap(t["sc.modelDelete"]); assert not has(t["sc.modelDelete"]), "eliminato"
-    # Prima installazione: tutte le schede.
-    install_data(d, NEWS); sh("run-as", PKG, "rm", "-f", "files/quattrino.json", "shared_prefs/app.xml"); start()
-    for i in range(6):
-        shot(f"uso/schede-{i + 1}"); LOG.append(repr([x.get("text") for x in nodes() if x.get("text")][:1]))
-        if i < 5: tap(t["tut.next"])
-    tap(t["tut.start"]); assert not has(t["tut.title6"]) and not has(t["tut.title5"]), "nessuna novità dopo le schede"
+    ALL = NEWS + '<boolean name="newsScan" value="true" />'
+    d = demo("it-IT", LANGS["it-IT"]); d["accounts"]["acc2"] = dict(d["accounts"]["acc1"], id="acc2", name="Contanti", openingCents=8500)
+    json.dump(d, open(OUT + "/demo.json", "w"), ensure_ascii=False)
+    install_data(d, ALL); start()
+    def pages(name, n):
+        for i in range(n):
+            shot(f"conf/{name}-{i + 1}")
+            if i + 1 < n: swipe()
+    pages("home", 3)
+    tap(t["nav.tx"]); tap(t["tx.filters"]); pages("tx", 1); tap(t["tx.filters"]); pages("txb", 1)
+    tap(t["nav.stats"]); pages("stats", 3)
+    tap(t["nav.budget"]); pages("budget", 3)
+    tap(t["nav.settings"]); pages("set", 1)
+    for k, n in [("accounts", 2), ("categories", 2), ("data", 3), ("sync", 1), ("security", 2), ("general", 1), ("about", 1)]:
+        tap(t["nav.settings"]); until(t["se.s." + k]); tap(t["se.s." + k]); pages("set-" + k, n)
+    tap(t["nav.home"]); tap(t["app.add"]); pages("nuovo", 2); tap(t["common.cancel"])
+    tap(t["bill.open"]); pages("dividi", 2)
     result = "ok"
 except BaseException as e:
     result = f"errore: {e!r}"; shot("uso/errore"); LOG.append(repr([x.get("text") or x.get("content-desc") for x in nodes() if x.get("text") or x.get("content-desc")]))
