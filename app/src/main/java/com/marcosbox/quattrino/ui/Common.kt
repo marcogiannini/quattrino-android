@@ -2,6 +2,12 @@
 
 package com.marcosbox.quattrino.ui
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -25,7 +32,9 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -284,6 +293,23 @@ private fun MonthPicker(app: AppState, month: YearMonth, onClose: () -> Unit, on
 fun Track(ratio: Double, color: Color, label: String = "") {
     Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(4.dp)).background(C.track).semantics { contentDescription = label }) {
         Box(Modifier.fillMaxWidth(ratio.toFloat().coerceIn(0f, 1f)).fillMaxHeight().background(color))
+    }
+}
+
+/** Avanzamento in centesimi: la luce che scorre dice che si sta lavorando anche quando la barra è ferma. */
+@Composable
+fun WorkingBar(percent: Int, label: String) {
+    val p = C
+    val width by animateFloatAsState(percent / 100f, tween(250, easing = LinearEasing), label = "barra")
+    val light by rememberInfiniteTransition(label = "luce").animateFloat(-1f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "luce")
+    Canvas(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(4.dp)).semantics {
+        contentDescription = label
+        progressBarRangeInfo = ProgressBarRangeInfo(percent / 100f, 0f..1f)
+    }) {
+        drawRect(p.track)
+        drawRect(p.accent, size = Size(size.width * width, size.height))
+        val x = size.width * light
+        drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = .35f), Color.Transparent), x, x + size.width), Offset(x, 0f), size)
     }
 }
 
