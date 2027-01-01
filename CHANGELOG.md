@@ -1,5 +1,11 @@
 # Novità di Quattrino per Android
 
+## 0.15.0 — 1 gennaio 2027
+
+- "Leggi scontrino": una barra di avanzamento durante la lettura della foto e durante lo scaricamento del modello.
+
+Il formato dei dati non cambia.
+
 ## 0.14.0 — 29 dicembre 2026
 
 **Sperimentale: lettura degli scontrini**

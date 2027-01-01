@@ -118,8 +118,10 @@ class Scanner(context: Context) {
         }
     }
 
-    /** Da chiamare fuori dal thread principale. `step` riceve la scritta in lettura e il loro numero; può lanciare [Cancelled]. */
-    fun read(img: Img, step: (Int, Int) -> Unit): Receipt? {
+    /** Da chiamare fuori dal thread principale. `onProgress` riceve un valore da 0 a 1; può lanciare [Cancelled]. */
+    fun read(img: Img, onProgress: (Float) -> Unit): Receipt? {
+        val progress = Progress(onProgress)
+        val loaded = progress.phase(.1f)
         val env = OrtEnvironment.getEnvironment()
         OrtSession.SessionOptions().use { options ->
             options.setIntraOpNumThreads(Runtime.getRuntime().availableProcessors().coerceIn(1, 4))
@@ -130,7 +132,8 @@ class Scanner(context: Context) {
                 env.createSession(File(dir, PARTS[1].name).path, options).use { rec ->
                     val half = floatArrayOf(.5f, .5f, .5f)
                     val model = Model("v6", net(env, det), net(env, rec), rec.metadata.customMetadata.getValue("character").split("\n"), half, half)
-                    return Ocr(model, 1280, step = step).automatic(img, LocalDate.now().toString())
+                    loaded(1f)
+                    return Ocr(model, 1280, progress = progress).automatic(img, LocalDate.now().toString())
                 }
             }
         }
