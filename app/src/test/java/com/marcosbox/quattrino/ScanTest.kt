@@ -1,17 +1,9 @@
 package com.marcosbox.quattrino
 
-<<<<<<< HEAD
-import com.marcosbox.quattrino.scan.Receipt
-import com.marcosbox.quattrino.scan.Word
-import com.marcosbox.quattrino.scan.parse
-import org.junit.Assert.*
-import org.junit.Test
-=======
 import com.marcosbox.quattrino.scan.*
 import org.junit.Assert.*
 import org.junit.Test
 import java.nio.FloatBuffer
->>>>>>> barra-scontrino
 
 /** Scontrini inventati, nei formati visti nelle prove. */
 class ScanTest {
@@ -45,8 +37,6 @@ class ScanTest {
         assertNull(no.total)
         assertTrue(no.refused)
     }
-<<<<<<< HEAD
-=======
 
     /** Un modello finto: trova tre righe di testo e non ne legge nessuna, così servono tutti i passaggi. */
     private fun fake(rows: Int) = Model(
@@ -78,5 +68,4 @@ class ScanTest {
         }
         assertEquals(2, calls)
     }
->>>>>>> barra-scontrino
 }

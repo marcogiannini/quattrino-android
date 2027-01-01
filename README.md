@@ -15,33 +15,15 @@ La sincronizzazione con Google Drive è presente ma non ancora aperta a tutti; q
 
 *Quattrino for Android is currently in closed testing on Google Play: write to info@marcosbox.com to join.*
 
-<<<<<<< HEAD
-## Versione 0.8.0
-=======
 ## Novità della 0.14.0: leggere gli scontrini (sperimentale)
->>>>>>> barra-scontrino
 
 In un nuovo movimento tocca **Leggi scontrino** e scatta o scegli una foto: Quattrino compila importo, data, metodo di pagamento e nome del negozio, e allega la foto. Tu controlli e salvi.
 
-<<<<<<< HEAD
-- Panoramica, movimenti, statistiche, budget e impostazioni
-- Inserimento rapido, spese ricorrenti, scadenze dei prossimi 30 giorni
-- Categoria suggerita dalla nota, spese divise su più categorie
-- Dividi il conto: quota a testa con mancia o comitiva con chi ha pagato cosa, con pulsante sulla schermata Home.
-- Blocco con impronta o volto, widget "Nuova spesa", notifiche delle scadenze (blocco e notifiche sono facoltativi)
-- Persone: con lo stesso server su più telefoni si segna chi ha pagato ogni spesa, con filtro e statistiche per persona
-- Conti e giroconti, obiettivi di risparmio, foto dello scontrino
-- Blocco dei dati con passphrase, tema scuro, chiaro o automatico, italiano, inglese, francese, spagnolo e tedesco
-- Backup (anche cifrato) compatibile con la web app, esportazione CSV ed Excel, importazione CSV ed Excel
-- Sincronizzazione facoltativa: con il proprio server (la web app installata, con email e password oppure chiave di accesso e passphrase) o con Google Drive, cifrata
-- Con il server: foto degli scontrini e copie giornaliere con ripristino
-=======
 - **Si legge tutto sul telefono.** La foto non viene inviata a nessun servizio di lettura.
 - **È facoltativo.** Il modello di lettura, circa 31 MB, non è nell'app: si scarica una sola volta da questo repository, e solo se lo chiedi. Si elimina da Impostazioni → Dati.
 - **Nessun permesso in più.** Per scattare si apre la fotocamera del telefono.
 - **Se l'importo non è sicuro, lo dice.** Il totale è considerato sicuro solo quando almeno due righe dello scontrino concordano. Le ricevute del solo POS sono sempre da confermare.
 - **Avvisa dei doppioni**, per esempio quando si leggono lo scontrino e la ricevuta del POS dello stesso acquisto.
->>>>>>> barra-scontrino
 
 È una funzione **in prova**, pensata per gli scontrini italiani: può sbagliare, soprattutto con carta rovinata, foto mosse o formati insoliti. Controlla sempre i dati prima di salvare. Su un Pixel 8 la lettura di uno scontrino lungo ha richiesto circa 4 secondi; su telefoni meno recenti può volerci di più.
 

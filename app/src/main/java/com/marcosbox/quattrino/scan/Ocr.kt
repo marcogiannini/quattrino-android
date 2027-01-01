@@ -35,9 +35,6 @@ private class Box(val cx: Float, val cy: Float, val ux: Float, val uy: Float, va
 
 class Timing { var detect = 0L; var read = 0L; var boxes = 0; var passes = 0 }
 
-<<<<<<< HEAD
-class Ocr(private val m: Model, private val detSide: Int, private val time: Timing = Timing(), private val step: (Int, Int) -> Unit = { _, _ -> }) {
-=======
 /**
  * Quanto manca, da 0 a 1. Non si sa in anticipo se servirà un secondo passaggio: ogni fase occupa una parte
  * di ciò che resta, così la barra non torna mai indietro. `report` può lanciare [Cancelled].
@@ -57,7 +54,6 @@ class Progress(private val report: (Float) -> Unit = {}) {
 }
 
 class Ocr(private val m: Model, private val detSide: Int, private val time: Timing = Timing(), private val progress: Progress = Progress()) {
->>>>>>> barra-scontrino
 
     private fun sample(img: Img, fx: Float, fy: Float, out: FloatArray) {
         val x = fx.coerceIn(0f, img.w - 1f)
@@ -208,13 +204,6 @@ class Ocr(private val m: Model, private val detSide: Int, private val time: Timi
         return if (count > 0 && sum / count >= .5f) s.toString() else ""
     }
 
-<<<<<<< HEAD
-    private fun words(img: Img, found: List<Box>): List<Word> = found.mapIndexedNotNull { i, b ->
-        step(i, found.size)
-        val t = read(img, b)
-        val rx = (abs(b.ux) * b.w + abs(b.uy) * b.h) / 2; val ry = (abs(b.uy) * b.w + abs(b.ux) * b.h) / 2
-        if (t.isBlank()) null else Word(t, b.cx - rx, b.cy - ry, b.cx + rx, b.cy + ry)
-=======
     private fun words(img: Img, found: List<Box>): List<Word> {
         val step = progress.phase(.85f)
         // Una scritta lunga costa più di una corta.
@@ -232,7 +221,6 @@ class Ocr(private val m: Model, private val detSide: Int, private val time: Timi
         val t = read(img, b)
         val rx = (abs(b.ux) * b.w + abs(b.uy) * b.h) / 2; val ry = (abs(b.uy) * b.w + abs(b.ux) * b.h) / 2
         return if (t.isBlank()) null else Word(t, b.cx - rx, b.cy - ry, b.cx + rx, b.cy + ry)
->>>>>>> barra-scontrino
     }
 
     /** La zona come si trova dopo aver girato la foto di 90° in senso orario. */
@@ -246,31 +234,19 @@ class Ocr(private val m: Model, private val detSide: Int, private val time: Timi
 
     /** Prima una ricerca veloce; se il totale non è sicuro, una più fine. */
     fun automatic(photo: Img, today: String): Receipt? {
-<<<<<<< HEAD
-        val quick = Ocr(m, 1280, time, step).receipt(photo, today)
-        if (quick?.complete == true || max(photo.w, photo.h) <= 1400) return quick
-        // Sui telefoni con poca memoria la ricerca fine può non riuscire: resta il risultato della prima.
-        val fine = try { Ocr(m, 2000, time, step).receipt(photo, today) } catch (e: OutOfMemoryError) { null } ?: return quick
-=======
         val quick = Ocr(m, 1280, time, progress).receipt(photo, today)
         if (quick?.complete == true || max(photo.w, photo.h) <= 1400) return quick
         // Sui telefoni con poca memoria la ricerca fine può non riuscire: resta il risultato della prima.
         val fine = try { Ocr(m, 2000, time, progress).receipt(photo, today) } catch (e: OutOfMemoryError) { null } ?: return quick
->>>>>>> barra-scontrino
         return if (quick == null || fine.sure || fine.score > quick.score) fine else quick
     }
 
     fun receipt(photo: Img, today: String): Receipt? {
         val t = System.nanoTime()
-<<<<<<< HEAD
-        val found = detect(photo)
-        time.detect += System.nanoTime() - t
-=======
         val searched = progress.phase(.25f)
         val found = detect(photo)
         time.detect += System.nanoTime() - t
         searched(1f)
->>>>>>> barra-scontrino
         if (found.isEmpty()) return null
         // Scritte quasi tutte più alte che larghe: lo scontrino è di traverso, inutile leggerle così.
         val long = found.filter { max(it.w, it.h) > 2 * min(it.w, it.h) }
