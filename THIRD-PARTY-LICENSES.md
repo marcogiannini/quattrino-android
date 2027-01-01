@@ -155,3 +155,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 ```
 
 - Google Play services (play-services-auth): usata solo per chiedere il permesso di Google Drive; soggetta ai termini dell’SDK Android di Google.
+
+- [ONNX Runtime](https://github.com/microsoft/onnxruntime) (Microsoft): motore per la lettura degli scontrini, licenza MIT.
+- Modelli PP-OCRv6 "small" di [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR), in formato ONNX da [RapidOCR](https://github.com/RapidAI/RapidOCR), licenza Apache 2.0. Non sono nell'app: si scaricano su richiesta dal ramo `modelli` di questo repository, dove si trovano anche le licenze.

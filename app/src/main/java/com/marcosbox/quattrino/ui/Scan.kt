@@ -44,6 +44,11 @@ fun ScanField(app: AppState, onStart: () -> Unit, onPhoto: (String) -> Unit, onB
     var status by remember { mutableStateOf("") }
     // Nullo = nessuna lettura in corso.
     var stop by remember { mutableStateOf<AtomicBoolean?>(null) }
+<<<<<<< HEAD
+=======
+    // Avanzamento della lettura, in centesimi.
+    var done by remember { mutableIntStateOf(0) }
+>>>>>>> barra-scontrino
     val shot = remember { File(context.cacheDir, "scan/foto.jpg") }
     // Chiudendo la scheda la lettura si ferma e lo scatto temporaneo si elimina.
     DisposableEffect(Unit) { onDispose { stop?.set(true); shot.delete() } }
@@ -53,6 +58,10 @@ fun ScanField(app: AppState, onStart: () -> Unit, onPhoto: (String) -> Unit, onB
         stop = flag
         open = false
         status = ""
+<<<<<<< HEAD
+=======
+        done = 0
+>>>>>>> barra-scontrino
         onStart()
         scope.launch {
             onBusy(true)
@@ -67,7 +76,14 @@ fun ScanField(app: AppState, onStart: () -> Unit, onPhoto: (String) -> Unit, onB
                     val bitmap = decode(context, uri, 2000)
                     val px = IntArray(bitmap.width * bitmap.height)
                     bitmap.getPixels(px, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+<<<<<<< HEAD
                     Result.success(scanner.read(Img(bitmap.width, bitmap.height, px)) { _, _ -> if (flag.get()) throw Cancelled() })
+=======
+                    Result.success(scanner.read(Img(bitmap.width, bitmap.height, px)) { part ->
+                        if (flag.get()) throw Cancelled()
+                        done = (part * 100).toInt()
+                    })
+>>>>>>> barra-scontrino
                 } catch (e: Exception) {
                     Result.failure(e)
                 } catch (e: OutOfMemoryError) {
@@ -88,6 +104,10 @@ fun ScanField(app: AppState, onStart: () -> Unit, onPhoto: (String) -> Unit, onB
     val progress = scanner.progress
     if (stop != null) {
         Muted(app.t("sc.busy"))
+<<<<<<< HEAD
+=======
+        WorkingBar(done, app.t("sc.busy"))
+>>>>>>> barra-scontrino
         Btn(app.t("sc.stop"), small = true) { stop?.set(true) }
         return
     }
@@ -95,6 +115,10 @@ fun ScanField(app: AppState, onStart: () -> Unit, onPhoto: (String) -> Unit, onB
     if (!open) Muted(app.t("sc.help"))
     else if (progress != null) {
         Muted(app.t("sc.loading", "n" to (progress * 100).toInt()))
+<<<<<<< HEAD
+=======
+        WorkingBar((progress * 100).toInt(), app.t("sc.model"))
+>>>>>>> barra-scontrino
         Btn(app.t("common.cancel"), small = true) { scanner.cancelDownload() }
     } else if (!scanner.installed) {
         Small(app.t("sc.ask"))

@@ -1,10 +1,17 @@
 package com.marcosbox.quattrino
 
+<<<<<<< HEAD
 import com.marcosbox.quattrino.scan.Receipt
 import com.marcosbox.quattrino.scan.Word
 import com.marcosbox.quattrino.scan.parse
 import org.junit.Assert.*
 import org.junit.Test
+=======
+import com.marcosbox.quattrino.scan.*
+import org.junit.Assert.*
+import org.junit.Test
+import java.nio.FloatBuffer
+>>>>>>> barra-scontrino
 
 /** Scontrini inventati, nei formati visti nelle prove. */
 class ScanTest {
@@ -38,4 +45,38 @@ class ScanTest {
         assertNull(no.total)
         assertTrue(no.refused)
     }
+<<<<<<< HEAD
+=======
+
+    /** Un modello finto: trova tre righe di testo e non ne legge nessuna, così servono tutti i passaggi. */
+    private fun fake(rows: Int) = Model(
+        "finto",
+        { _, (_, _, h, w) ->
+            val data = FloatArray(w * h)
+            for (r in 0 until rows) for (y in 0 until 20) data.fill(1f, (100 + r * 80 + y) * w + 100, (100 + r * 80 + y) * w + 300 + r * 100)
+            Out(FloatBuffer.wrap(data), intArrayOf(1, 1, h, w))
+        },
+        { _, _ -> Out(FloatBuffer.wrap(floatArrayOf(1f, 0f)), intArrayOf(1, 1, 2)) },
+        listOf("A"), FloatArray(3) { .5f }, FloatArray(3) { .5f },
+    )
+
+    @Test fun progressFollowsEveryWordAndNeverGoesBack() {
+        val seen = mutableListOf<Float>()
+        val time = Timing()
+        Ocr(fake(3), 1280, time, Progress { seen += it }).automatic(Img(1000, 1500, IntArray(1000 * 1500)), "2027-01-01")
+        assertEquals(listOf(3, 4), listOf(time.boxes, time.passes))
+        // Due ricerche e quattro passaggi da tre scritte.
+        assertEquals(14, seen.size)
+        assertEquals(seen.distinct().sorted(), seen)
+        assertTrue(seen.first() > 0 && seen.last() < 1)
+    }
+
+    @Test fun readingCanBeStopped() {
+        var calls = 0
+        assertThrows(Cancelled::class.java) {
+            Ocr(fake(3), 1280, progress = Progress { if (++calls == 2) throw Cancelled() }).automatic(Img(1000, 1500, IntArray(1000 * 1500)), "2027-01-01")
+        }
+        assertEquals(2, calls)
+    }
+>>>>>>> barra-scontrino
 }

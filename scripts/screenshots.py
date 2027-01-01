@@ -144,25 +144,24 @@ NEWS = '<boolean name="newsPeople" value="true" />'
 def has(x): return any((n.get("text") or "").startswith(x) or n.get("content-desc") == x for n in nodes())
 try:
     ALL = NEWS + '<boolean name="newsScan" value="true" />'
-    d = demo("it-IT", LANGS["it-IT"]); d["accounts"]["acc2"] = dict(d["accounts"]["acc1"], id="acc2", name="Contanti", openingCents=8500)
-    json.dump(d, open(OUT + "/demo.json", "w"), ensure_ascii=False)
-    install_data(d, ALL); start()
-    def pages(name, n):
-        for i in range(n):
-            shot(f"conf/{name}-{i + 1}")
-            if i + 1 < n: swipe()
-    pages("home", 3)
-    tap(t["nav.tx"]); tap(t["tx.filters"]); pages("tx", 1); tap(t["tx.filters"]); pages("txb", 1)
-    tap(t["nav.stats"]); pages("stats", 3)
-    tap(t["nav.budget"]); pages("budget", 3)
-    tap(t["nav.settings"]); pages("set", 1)
-    for k, n in [("accounts", 2), ("categories", 2), ("data", 3), ("sync", 1), ("security", 2), ("general", 1), ("about", 1)]:
-        tap(t["nav.settings"]); until(t["se.s." + k]); tap(t["se.s." + k]); pages("set-" + k, n)
-    tap(t["nav.home"]); tap(t["app.add"]); pages("nuovo", 2); tap(t["common.cancel"])
-    tap(t["bill.open"]); pages("dividi", 2)
+    subprocess.run(["adb", "push", "scripts/esempio.jpg", "/sdcard/Pictures/esempio.jpg"], check=True)
+    sh("am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", "file:///sdcard/Pictures/esempio.jpg")
+    install_data(demo("it-IT", LANGS["it-IT"]), ALL); start()
+    tap(t["app.add"]); tap(t["sc.read"]); tap(t["sc.get"]); shot("barra/1-scarico")
+    for _ in range(40):
+        if has(t["sc.shoot"]): break
+        time.sleep(3)
+    tap(t["sc.choose"]); time.sleep(4)
+    pic = [x for x in nodes() if (x.get("content-desc") or "").startswith(("Photo taken", "Foto scattata", "Media"))]
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", pic[0].get("bounds"))); sh("input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+    t0 = time.time()
+    for k in range(12):
+        shot(f"barra/2-leggo-{k:02d}"); LOG.append(f"foto {k} a {time.time() - t0:.1f} s"); time.sleep(.3)
+    while time.time() - t0 < 120 and not has(t["sc.done"][:20]): time.sleep(2)
+    shot("barra/3-letto"); assert has("6,50"), "importo"
     result = "ok"
 except BaseException as e:
-    result = f"errore: {e!r}"; shot("uso/errore"); LOG.append(repr([x.get("text") or x.get("content-desc") for x in nodes() if x.get("text") or x.get("content-desc")]))
+    result = f"errore: {e!r}"; shot("barra/errore"); LOG.append(repr([x.get("text") or x.get("content-desc") for x in nodes() if x.get("text") or x.get("content-desc")]))
 crash = sh("logcat", "-d", "-b", "crash", check=False)
-os.makedirs(OUT + "/uso", exist_ok=True)
-open(OUT + "/uso/esito.txt", "w").write("\n".join([result, *LOG]) + "\nCRASH:\n" + crash[-4000:])
+os.makedirs(OUT + "/barra", exist_ok=True)
+open(OUT + "/barra/esito.txt", "w").write("\n".join([result, *LOG]) + "\nCRASH:\n" + crash[-4000:])
