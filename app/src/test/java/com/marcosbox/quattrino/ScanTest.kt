@@ -38,6 +38,12 @@ class ScanTest {
         assertTrue(no.refused)
     }
 
+    @Test fun shopIgnoresTextBesideTheReceipt() {
+        fun w(t: String, x0: Float, x1: Float, y: Float) = Word(t, x0, y, x1, y + 14)
+        val r = parse(listOf(w("Delete", 320f, 370f, 10f), w("Home", 355f, 400f, 100f), w("NEGOZIO ESEMPIO SRL", 640f, 895f, 104f), w("VIA INVENTATA 1", 665f, 868f, 130f), w("DOCUMENTO COMMERCIALE", 685f, 868f, 160f), w("Enter", 200f, 260f, 190f)), "2026-12-29")
+        assertEquals("NEGOZIO ESEMPIO SRL", r.shop)
+    }
+
     /** Un modello finto: trova tre righe di testo e non ne legge nessuna, così servono tutti i passaggi. */
     private fun fake(rows: Int) = Model(
         "finto",

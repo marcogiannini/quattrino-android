@@ -1,5 +1,9 @@
 # Novità di Quattrino per Android
 
+## 0.15.1 — 2 gennaio 2027
+
+- "Leggi scontrino": il nome del negozio non viene più preso dalle scritte di fianco allo scontrino, per esempio i tasti di una tastiera.
+
 ## 0.15.0 — 1 gennaio 2027
 
 - "Leggi scontrino": una barra di avanzamento durante la lettura della foto e durante lo scaricamento del modello.
