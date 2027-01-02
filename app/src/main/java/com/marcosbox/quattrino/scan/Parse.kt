@@ -69,6 +69,22 @@ private val SLIP_AMOUNT = Regex("^(IMPORTO|TOTALE|EURO?)\\b")
 // Pagamento non riuscito o annullato: non è una spesa.
 private val REFUSED = Regex("NEGATA|RIFIUTATA|NON ESEGUITA|NON AUTORIZZATA|ANNULLATA|STORNO")
 
+/**
+ * Le righe d'intestazione, senza le scritte che stanno di fianco allo scontrino (tastiera, fogli, confezioni):
+ * si tiene solo ciò che è in colonna con "Documento commerciale", più mezza larghezza per lato.
+ */
+private fun header(words: List<Word>): List<String> {
+    fun isTitle(l: String) = like(l, "DOCUMENTO COMMERCIALE", .35) || like(l, "DI VENDITA O PRESTAZIONE", .35)
+    val titles = words.filter { isTitle(it.t) }
+    val column = if (titles.isEmpty()) words else {
+        val x0 = titles.minOf { it.x0 }; val x1 = titles.maxOf { it.x1 }
+        val margin = (x1 - x0) / 2
+        words.filter { it.x1 > x0 - margin && it.x0 < x1 + margin }
+    }
+    val t = rows(column).map { it.t }
+    return t.take(max(0, t.indexOfFirst { isTitle(it) || like(it, "DESCRIZIONE") }))
+}
+
 fun amounts(t: String): List<Int> = AMOUNT.findAll(GAP.replace(t, "$1$2$3")).map { it.groupValues[1].replace(".", "").toInt() * 100 + it.groupValues[2].toInt() }.toList()
 
 fun parse(words: List<Word>, today: String): Receipt {
@@ -103,8 +119,7 @@ fun parse(words: List<Word>, today: String): Receipt {
         if (card && !cash) "card" else if (cash && !card) "cash" else null
     }
     val doc = find("DOCUMENTO COMMERCIALE")
-    val end = listOf(find("DOCUMENTO COMMERCIALE", .35), find("DI VENDITA O PRESTAZIONE", .35), find("DESCRIZIONE")).filter { it > 0 }.minOrNull() ?: 0
-    val shop = t.take(end).firstOrNull { l -> norm(l).count { it in 'A'..'Z' } >= 4 && !NOT_SHOP.containsMatchIn(l) }
+    val shop = header(words).firstOrNull { l -> norm(l).count { it in 'A'..'Z' } >= 4 && !NOT_SHOP.containsMatchIn(l) }
     val keys = listOf("TOTALE COMPLESSIVO", "IMPORTO PAGATO", "DOCUMENTO COMMERCIALE", "DI CUI IVA", "DESCRIZIONE").count { k -> find(k) >= 0 }
     val score = keys * 2 + (if (sure) 5 else 0) + (if (date != null) 2 else 0) + (if (pay != null) 1 else 0) + (if (doc >= 0 && iTot > doc) 6 else 0)
     if (doc < 0 && find("DI VENDITA O PRESTAZIONE") < 0 && !sure) {
